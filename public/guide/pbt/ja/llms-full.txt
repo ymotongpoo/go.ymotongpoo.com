@@ -1,4 +1,4 @@
-# pbt 利用ガイド（v0.5.3）
+# pbt 利用ガイド（v0.5.4）
 
 > Goのプロパティベーステストライブラリpbtの利用ガイドを1つのファイルにまとめたものです。文書の索引は https://go.ymotongpoo.com/pbt/guide/llms.txt にあります。
 
@@ -12,7 +12,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 機能の範囲はErlangの[PropEr](https://proper-testing.github.io/)に合わせています。
 分布を利用者が制御できる生成器、その制御を確かめる統計、モデルに対するステートフルテストと並行テスト、状態機械、標的型探索、存在性のプロパティです。
 
-このガイドはpbt v0.5.3を対象にしています。
+このガイドはpbt v0.5.4を対象にしています。
 `go test` でテストを書いていることを前提にしています。
 関数ごとの説明は[パッケージドキュメント](https://pkg.go.dev/go.ymotongpoo.com/pbt)にあります。
 ここでは、部品どうしがどう組み合わさるか、どの場面でどれを使うかを説明します。
@@ -20,7 +20,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 ## インストール
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.5.3
+go get go.ymotongpoo.com/pbt@v0.5.4
 ```
 
 pbtはGo 1.25以降で動き、標準ライブラリ以外に依存しません。
@@ -612,6 +612,10 @@ func checkSwitch(tb pbt.TB) {
 縮小器は、選択肢を選ぶ選択と、生成器が要素より先に取り出す長さも下げます。
 その結果、新しい値が古い値より少ない選択で済むことがあります。
 縮小器は古い値の後に続いていた選択をつなぎ直すので、その後の取り出しは値を保ちます。
+ほかのすべての操作が進まなくなると、縮小器はコレクションの要素を1つ削除し、同じ候補の中でほかの数を1つだけ1ずらします。
+また、同じコレクションの隣り合わない要素を2つまとめて削除します。
+前の取り出しで組み立てたものから選ぶ後の取り出し、たとえば `SampledFrom` で前の結果を選ぶコマンドには、この操作が必要です。
+前の要素を削除すると、同じ選択が選ぶものがずれるからです。
 どの操作も進まなくなるか、縮小の時間（デフォルトで30秒）を使い切るまで、操作を繰り返します。
 
 縮小器は値ではなく選択に対して働くので、`Map` や `Bind` で組んだ値のために特別な準備は要りません。
@@ -817,7 +821,7 @@ var namedPortProperty = func(t *pbt.T) {
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
 [pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
-[pbt] failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)
+[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port
@@ -1170,7 +1174,7 @@ var portProperty = func(t *pbt.T) {
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0") accepted 0
 [pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
-[pbt] failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)
+[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000") rejected a valid port
 [pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
@@ -1529,6 +1533,11 @@ func (q *leakyQueue) Close(id int) error {
 縮小器はコマンドを1つずつ取り除き、そのたびに後続のコマンドを新しいモデル状態から再生成して事前条件を検査し、3つが残るまで続けました。
 漏れを示す最短のプログラムです。
 失敗は検査の種類とコマンド、つまり「postcondition of open」で区別されるので、縮小が別の失敗にすり替わることはありません。
+
+`SampledFrom(model)` で前の結果を選ぶコマンドは、モデルへの添字を取り出します。
+前のコマンドを削除するとモデルがずれ、同じ添字が別の結果を選びます。
+コマンドを1つずつ取り除く操作が進まなくなると、縮小器はコマンドを削除し、同じ手順の中でその添字を1つずらします。
+また、モデルに加えるコマンドと、後でそれを取り除くコマンドをまとめて削除します。
 
 ## 失敗を招いた手を探す
 
@@ -1993,7 +2002,7 @@ var scanWorkProperty = func(t *pbt.T) {
 報告は次のとおりです。
 
 ```text
-[pbt] property failed after 194 passed checks and 213 shrink steps (size 42)
+[pbt] property failed after 194 passed checks and 306 shrink steps (size 42)
 [pbt] utility comparisons = 21
 [pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 [pbt] error: scan used 21 comparisons, limit 20

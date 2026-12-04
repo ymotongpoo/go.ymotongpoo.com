@@ -152,7 +152,7 @@ var scanWorkProperty = func(t *pbt.T) {
 報告は次のとおりです。
 
 ```text
-[pbt] property failed after 194 passed checks and 213 shrink steps (size 42)
+[pbt] property failed after 194 passed checks and 306 shrink steps (size 42)
 [pbt] utility comparisons = 21
 [pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 [pbt] error: scan used 21 comparisons, limit 20

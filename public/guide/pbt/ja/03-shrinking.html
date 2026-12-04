@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.5.3</div>
+<div class="version">pbt v0.5.4</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -76,7 +76,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <h1 id="縮小">縮小</h1>
 <p>ケースが失敗すると、pbtは同じ失敗をするもっと単純なケースを探し、そちらを報告します。この探索はすべての生成器について自動で働きます。<code>Custom</code>、<code>Map</code>、<code>Bind</code> で自分が書いた生成器も含みます。「単純」が何を意味するか、探索をどう導くか、探索が何をしないかを説明します。</p>
 <h2 id="ケースが縮む仕組み">ケースが縮む仕組み</h2>
-<p>プロパティが取り出すすべての値は選択の列から決まり、pbtはケースごとにその列を記録しています。縮小器はこの列を書き換えます。1回の取り出しに属する選択を削り、数を下げ、ひとまとまりの選択を前の選択肢へ動かし、要素を並べ替え、書き換えた列から値を作り直します。候補が現在のケースと置き換わるのは、プロパティがまだ失敗し、かつ列が短くなるか、同じ長さで辞書順に小さくなるときです。縮小器は、選択肢を選ぶ選択と、生成器が要素より先に取り出す長さも下げます。その結果、新しい値が古い値より少ない選択で済むことがあります。縮小器は古い値の後に続いていた選択をつなぎ直すので、その後の取り出しは値を保ちます。どの操作も進まなくなるか、縮小の時間（デフォルトで30秒）を使い切るまで、操作を繰り返します。</p>
+<p>プロパティが取り出すすべての値は選択の列から決まり、pbtはケースごとにその列を記録しています。縮小器はこの列を書き換えます。1回の取り出しに属する選択を削り、数を下げ、ひとまとまりの選択を前の選択肢へ動かし、要素を並べ替え、書き換えた列から値を作り直します。候補が現在のケースと置き換わるのは、プロパティがまだ失敗し、かつ列が短くなるか、同じ長さで辞書順に小さくなるときです。縮小器は、選択肢を選ぶ選択と、生成器が要素より先に取り出す長さも下げます。その結果、新しい値が古い値より少ない選択で済むことがあります。縮小器は古い値の後に続いていた選択をつなぎ直すので、その後の取り出しは値を保ちます。ほかのすべての操作が進まなくなると、縮小器はコレクションの要素を1つ削除し、同じ候補の中でほかの数を1つだけ1ずらします。また、同じコレクションの隣り合わない要素を2つまとめて削除します。前の取り出しで組み立てたものから選ぶ後の取り出し、たとえば <code>SampledFrom</code> で前の結果を選ぶコマンドには、この操作が必要です。前の要素を削除すると、同じ選択が選ぶものがずれるからです。どの操作も進まなくなるか、縮小の時間（デフォルトで30秒）を使い切るまで、操作を繰り返します。</p>
 <p>縮小器は値ではなく選択に対して働くので、<code>Map</code> や <code>Bind</code> で組んだ値のために特別な準備は要りません。縮小器が下にある選択を書き換え、関数が値を作り直します。探索の向きは、各生成器が小さな選択から何を作るかで決まります。</p>
 <table>
 <thead>
@@ -226,7 +226,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;0&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;0&#34;): accepted invalid port
 </span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestNamedPort&#39; -pbt.seed=0x1 -pbt.failures=2
-</span></span><span style="display:flex;"><span>[pbt] failure 2 of 2: property failed after 6 passed checks and 90 shrink steps (size 8)
+</span></span><span style="display:flex;"><span>[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 </span></span><span style="display:flex;"><span>[pbt] failure was named &#34;rejected valid port&#34;
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;7000&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;7000&#34;): rejected valid port
@@ -258,7 +258,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="02-distribution">サイズ、分布、統計</a></span>
 <span><a href="04-properties">プロパティと実行</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.5.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.5.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

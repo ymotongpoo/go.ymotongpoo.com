@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.5.3</div>
+<div class="version">pbt v0.5.4</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -236,6 +236,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
 </span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestQueue&#39; -pbt.seed=0x1
 </span></span></code></pre><p>最初に失敗した列には、発行とクローズが何回も含まれていました。縮小器はコマンドを1つずつ取り除き、そのたびに後続のコマンドを新しいモデル状態から再生成して事前条件を検査し、3つが残るまで続けました。漏れを示す最短のプログラムです。失敗は検査の種類とコマンド、つまり「postcondition of open」で区別されるので、縮小が別の失敗にすり替わることはありません。</p>
+<p><code>SampledFrom(model)</code> で前の結果を選ぶコマンドは、モデルへの添字を取り出します。前のコマンドを削除するとモデルがずれ、同じ添字が別の結果を選びます。コマンドを1つずつ取り除く操作が進まなくなると、縮小器はコマンドを削除し、同じ手順の中でその添字を1つずらします。また、モデルに加えるコマンドと、後でそれを取り除くコマンドをまとめて削除します。</p>
 <h2 id="失敗を招いた手を探す">失敗を招いた手を探す</h2>
 <p>失敗を検出するコマンドは、失敗を招いたコマンドよりずっと後に走ることがあります。<code>Causality(n)</code> か <code>-pbt.causality=n</code> は、最初に失敗したプログラムの継続を、縮小の前に標本として集めます。デフォルトのゼロでは、この分析を行いません。</p>
 <p>pbtは、標本にした接頭辞ごとに最後のコマンドまでの選択を残し、元のサイズで新しい継続を <code>n</code> 個生成します。報告には、元の失敗と同じ識別子で失敗した継続の割合が載ります。破棄された継続は、この割合に入れません。割合が上がっていれば、残した接頭辞の中のコマンドが失敗を起こりやすくしたことを示唆します。</p>
@@ -299,7 +300,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="04-properties">プロパティと実行</a></span>
 <span><a href="06-parallel">並行テスト</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.5.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.5.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>
