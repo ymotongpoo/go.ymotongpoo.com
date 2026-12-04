@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.5.4</div>
+<div class="version">pbt v0.6.0</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -410,7 +410,11 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </tr>
 <tr>
 <td><code>failures</code>, <code>witness</code></td>
-<td>failure identities, rendered draws, saved paths and reproduction commands; <code>witness</code> appears only after successful <code>CheckExists</code></td>
+<td>case objects with <code>identity</code>, <code>headline</code>, <code>draws</code>, <code>saved_path</code>, <code>reproduce</code>, <code>messages</code>, <code>logs</code>, <code>panic</code> and <code>stateful</code></td>
+</tr>
+<tr>
+<td><code>saved_cases</code></td>
+<td>replay records with <code>path</code>, <code>source</code>, <code>status</code>, <code>identity</code>, <code>stale</code> and <code>error</code></td>
 </tr>
 <tr>
 <td><code>health</code>, <code>statistics</code>, <code>objectives</code></td>
@@ -418,7 +422,10 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </tr>
 </tbody>
 </table>
-<p><code>status</code> is <code>passed</code>, <code>failed</code>, <code>gave_up</code>, <code>no_witness</code> or <code>error</code>. Draw values are rendered strings and follow <code>ReportLimit</code> and <code>ReportDepth</code>. Non-finite numbers use the strings <code>NaN</code>, <code>+Inf</code> and <code>-Inf</code>.</p>
+<p><code>status</code> is <code>passed</code>, <code>failed</code>, <code>gave_up</code>, <code>no_witness</code> or <code>error</code>. Draw values are rendered strings and follow <code>ReportLimit</code> and <code>ReportDepth</code>. Non-finite numbers use the strings <code>NaN</code>, <code>+Inf</code> and <code>-Inf</code>. Strings are not HTML-escaped, so <code>&lt;nil&gt;</code> and <code>&amp;T{...}</code> appear as the text report prints them.</p>
+<p><code>witness</code> appears only when <code>CheckExists</code> succeeds. Each case's <code>messages</code> and <code>logs</code> hold the report's error and log lines in order, including output from <code>OnFail</code>. The callbacks run once per reported case, before pbt builds its JSON. The <code>panic</code> field is null or holds the rendered <code>value</code> and stack <code>frames</code> from the text report.</p>
+<p><code>stateful</code> is null or describes the first stateful failure. Its <code>mode</code> is <code>sequential</code> or <code>parallel</code>. Its <code>failure</code> is <code>precondition</code>, <code>postcondition</code>, <code>panic</code> or <code>no_interleaving</code>. It gives the <code>branch</code> and <code>step</code> (numbered from 1, or 0 when inapplicable), the <code>command</code> in call form, the <code>error</code>, and the logged <code>model_state</code> or null. The <code>history</code> holds sequential calls or the parallel prefix. The <code>branches</code> hold one history per branch that ran. Each history entry has <code>step</code>, <code>var</code>, <code>call</code>, <code>result</code> and <code>panic</code>. A panic leaves <code>result</code> empty and puts the rendered value in <code>panic</code>. Otherwise <code>panic</code> is null. In <code>stateful</code>, <code>ReportLimit</code> applies to results, panic values, errors and model states.</p>
+<p><code>saved_cases</code> lists an explicit replay first (<code>source: &quot;replay&quot;</code>), then files in the testdata directory in filename order (<code>source: &quot;testdata&quot;</code>). A path appears once, even when an explicit replay also occurs in that directory. <code>NoReplay</code> omits the directory. <code>CheckExists</code> emits an empty array. A case's <code>status</code> is <code>fails</code>, <code>passes</code>, <code>discarded</code> (by the property or generator), <code>invalid</code> (could not read or decode the file) or <code>not_replayed</code> (listed after reaching the failure limit). Only <code>fails</code> supplies a failure <code>identity</code>, and only <code>invalid</code> supplies an <code>error</code>. The strings are empty for other statuses. <code>stale</code> means the replay differs from the saved draw comments under the <code>HealthStale</code> comparison, even if that check is disabled. For each passing automatic replay, <code>Verbose</code> or <code>-pbt.v</code> logs <code>[pbt] saved counterexample &lt;path&gt; passes; go test replays it until the file is deleted</code>.</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#cf222e">func</span><span style="color:#fff"> </span><span style="color:#6639ba">checkRecordedRun</span><span style="color:#1f2328">(</span><span style="color:#1f2328">tb</span><span style="color:#fff"> </span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#1f2328">TB</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#1f2328">reportPath</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#1f2328">observationDir</span><span style="color:#fff"> </span><span style="color:#cf222e">string</span><span style="color:#1f2328">)</span><span style="color:#fff"> </span><span style="color:#1f2328">{</span><span style="color:#fff">
 </span></span></span><span style="display:flex;"><span><span style="color:#fff">	</span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#6639ba">Check</span><span style="color:#1f2328">(</span><span style="color:#1f2328">tb</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#cf222e">func</span><span style="color:#1f2328">(</span><span style="color:#1f2328">t</span><span style="color:#fff"> </span><span style="color:#0550ae">*</span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#1f2328">T</span><span style="color:#1f2328">)</span><span style="color:#fff"> </span><span style="color:#1f2328">{</span><span style="color:#fff">
 </span></span></span><span style="display:flex;"><span><span style="color:#fff">		</span><span style="color:#1f2328">n</span><span style="color:#fff"> </span><span style="color:#0550ae">:=</span><span style="color:#fff"> </span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#6639ba">IntRange</span><span style="color:#1f2328">(</span><span style="color:#0550ae">0</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#0550ae">9</span><span style="color:#1f2328">).</span><span style="color:#6639ba">Draw</span><span style="color:#1f2328">(</span><span style="color:#1f2328">t</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#0a3069">&#34;n&#34;</span><span style="color:#1f2328">)</span><span style="color:#fff">
@@ -492,7 +499,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">Shrinking</a></span>
 <span><a href="05-stateful">Stateful testing</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.5.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.6.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

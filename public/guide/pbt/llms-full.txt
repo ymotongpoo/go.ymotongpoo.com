@@ -1,4 +1,4 @@
-# pbt user guide (v0.5.4)
+# pbt user guide (v0.6.0)
 
 > The user guide of pbt, a property-based testing library for Go, in one file. The index of the documentation is https://go.ymotongpoo.com/pbt/guide/llms.txt.
 
@@ -8,12 +8,12 @@
 
 pbt is a property-based testing library for Go. A property is a test that must hold for every input of some shape. pbt generates the inputs, shrinks a failing one to a small case, and saves that case so that the next `go test` run replays it. The feature set follows Erlang's [PropEr](https://proper-testing.github.io/): generators whose distribution you control, statistics to check that control, stateful and parallel command testing, state machines, targeted search, and existential properties.
 
-This guide describes pbt v0.5.4. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
+This guide describes pbt v0.6.0. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
 
 ## Install
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.5.4
+go get go.ymotongpoo.com/pbt@v0.6.0
 ```
 
 pbt needs Go 1.25 or later and has no dependencies outside the standard library. Import it as `go.ymotongpoo.com/pbt`.
@@ -252,7 +252,7 @@ var displayNameProperty = func(t *pbt.T) {
 ```
 
 ```text
-[pbt] property failed after 3 passed checks and 189 shrink steps (size 4)
+[pbt] property failed after 3 passed checks and 298 shrink steps (size 4)
 [pbt] user (user) = snippets.User{Name:"aaaaaaaaa", Age:0, Email:"aaaaaaaaa@example.com"}
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0
@@ -943,10 +943,17 @@ The comparison uses rendered text, not deep equality. Truncation can hide change
 | `test`, `seed`, `kind`, `status`, `errors` | test name, hexadecimal seed, `check` or `exists`, outcome and error messages |
 | `checks_passed`, `rejected`, `discards` | search counts, excluding replay and shrinking; `rejected` counts failing candidates |
 | `budget_exhausted`, `durations_seconds` | whether time ended the search, plus total, search and shrink durations |
-| `failures`, `witness` | failure identities, rendered draws, saved paths and reproduction commands; `witness` appears only after successful `CheckExists` |
+| `failures`, `witness` | case objects with `identity`, `headline`, `draws`, `saved_path`, `reproduce`, `messages`, `logs`, `panic` and `stateful` |
+| `saved_cases` | replay records with `path`, `source`, `status`, `identity`, `stale` and `error` |
 | `health`, `statistics`, `objectives` | diagnostics, labels, coverage requirements, measurements and best utilities |
 
-`status` is `passed`, `failed`, `gave_up`, `no_witness` or `error`. Draw values are rendered strings and follow `ReportLimit` and `ReportDepth`. Non-finite numbers use the strings `NaN`, `+Inf` and `-Inf`.
+`status` is `passed`, `failed`, `gave_up`, `no_witness` or `error`. Draw values are rendered strings and follow `ReportLimit` and `ReportDepth`. Non-finite numbers use the strings `NaN`, `+Inf` and `-Inf`. Strings are not HTML-escaped, so `<nil>` and `&T{...}` appear as the text report prints them.
+
+`witness` appears only when `CheckExists` succeeds. Each case's `messages` and `logs` hold the report's error and log lines in order, including output from `OnFail`. The callbacks run once per reported case, before pbt builds its JSON. The `panic` field is null or holds the rendered `value` and stack `frames` from the text report.
+
+`stateful` is null or describes the first stateful failure. Its `mode` is `sequential` or `parallel`. Its `failure` is `precondition`, `postcondition`, `panic` or `no_interleaving`. It gives the `branch` and `step` (numbered from 1, or 0 when inapplicable), the `command` in call form, the `error`, and the logged `model_state` or null. The `history` holds sequential calls or the parallel prefix. The `branches` hold one history per branch that ran. Each history entry has `step`, `var`, `call`, `result` and `panic`. A panic leaves `result` empty and puts the rendered value in `panic`. Otherwise `panic` is null. In `stateful`, `ReportLimit` applies to results, panic values, errors and model states.
+
+`saved_cases` lists an explicit replay first (`source: "replay"`), then files in the testdata directory in filename order (`source: "testdata"`). A path appears once, even when an explicit replay also occurs in that directory. `NoReplay` omits the directory. `CheckExists` emits an empty array. A case's `status` is `fails`, `passes`, `discarded` (by the property or generator), `invalid` (could not read or decode the file) or `not_replayed` (listed after reaching the failure limit). Only `fails` supplies a failure `identity`, and only `invalid` supplies an `error`. The strings are empty for other statuses. `stale` means the replay differs from the saved draw comments under the `HealthStale` comparison, even if that check is disabled. For each passing automatic replay, `Verbose` or `-pbt.v` logs `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted`.
 
 ```go
 func checkRecordedRun(tb pbt.TB, reportPath, observationDir string) {
@@ -1152,7 +1159,7 @@ func (q *leakyQueue) Close(id int) error {
 The report shows the program, the history of the run and the model state before the step that failed.
 
 ```text
-[pbt] property failed after 5 passed checks and 81 shrink steps (size 6)
+[pbt] property failed after 5 passed checks and 84 shrink steps (size 6)
 [pbt] cmds (Commands) = Program{
 [pbt]     var1 = issue()
 [pbt]     var2 = close(var1)
@@ -1165,6 +1172,26 @@ The report shows the program, the history of the run and the model state before 
 [pbt] log: model state before step 3: []
 [pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
 [pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
+```
+
+The JSON report carries the same failure as structured data. This is the `failures[0].stateful` object from `TestQueueJSONReport`, with the rest of the run and case omitted.
+
+```json
+{
+  "mode": "sequential",
+  "failure": "postcondition",
+  "branch": 0,
+  "step": 3,
+  "command": "open()",
+  "error": "1 open tickets, want 0",
+  "history": [
+    {"step": 1, "var": "var1", "call": "issue()", "result": "1", "panic": null},
+    {"step": 2, "var": "var2", "call": "close(var1)", "result": "<nil>", "panic": null},
+    {"step": 3, "var": "var3", "call": "open()", "result": "1", "panic": null}
+  ],
+  "branches": [],
+  "model_state": "[]"
+}
 ```
 
 The first failing sequence had several issues and closes. The shrinker removed commands one by one, regenerating the following commands from the new model state and checking their preconditions, until three remained: the shortest program that shows the leak. The failure is keyed by the check and the command, "postcondition of open", so shrinking does not trade it for a different failure.
@@ -1496,7 +1523,7 @@ var poolProperty = func(t *pbt.T) {
 ```
 
 ```text
-[pbt] property failed after 41 passed checks and 3005 shrink steps (size 26)
+[pbt] property failed after 41 passed checks and 3384 shrink steps (size 26)
 [pbt] utility queue = 1
 [pbt] utility wait = 101
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
@@ -2021,6 +2048,42 @@ Generate [command sequences](05-stateful.md) for stateful code. Independent call
 
 Measure the distribution with [Classify, Cover and CheckCoverage](02-distribution.md). Label important operations and boundary cases. Require a minimum share when missing that class would invalidate the experiment. Inspect health warnings before increasing the number of checks. Enable `WarnHealth(HealthDuplicate)` when repeated choices would waste a large search.
 
+## Check that the property can fail
+
+Before trusting a pass, plant a bug and confirm that the property fails for the expected reason. Pass the implementation as a parameter, as [`queueProperty(newQueue)`](05-stateful.md#reading-a-failure) does. Keep the bug in test code. The leaky queue is a mutant that wraps the real queue and changes only how it closes a ticket. Try at least one mutant per oracle. A passing property is weak evidence until you show that its oracle can catch a bug.
+
+Keep the check in the suite with a recorder that implements `pbt.TB`. Run the mutant through it and assert that it captured the expected failure. `NoSave` keeps the planted failure out of `testdata/pbt`.
+
+```go
+type mutantRecorder struct {
+	name string
+	errs []string
+}
+
+func (r *mutantRecorder) Helper()             {}
+func (r *mutantRecorder) Name() string        { return r.name }
+func (r *mutantRecorder) Logf(string, ...any) {}
+func (r *mutantRecorder) Errorf(format string, args ...any) {
+	r.errs = append(r.errs, fmt.Sprintf(format, args...))
+}
+
+func TestQueuePropertyCatchesLeak(t *testing.T) {
+	rec := &mutantRecorder{name: t.Name()}
+	pbt.Check(rec, queueProperty(func() ticketQueue {
+		return &leakyQueue{Queue{open: map[int]bool{}}}
+	}), pbt.Seed(1), pbt.NoSave(), pbt.NoReplay())
+
+	want := "postcondition of open() failed: 1 open tickets, want 0"
+	if len(rec.errs) != 1 || !strings.Contains(rec.errs[0], want) {
+		t.Fatalf("expected %q, got %q", want, rec.errs)
+	}
+}
+```
+
+If an assertion runs only when a condition holds, record that condition with `Cover` before the branch, on every case. Set a positive minimum share and enable `CheckCoverage` so that a run fails if the assertion never runs. See [Checking coverage](02-distribution.md#checking-coverage).
+
+Keep the oracle independent. Computing the expected value with the same algorithm can repeat the implementation's mistakes. Use one of the independent checks in [Choose an oracle](#choose-an-oracle).
+
 ## Run in stages
 
 First compile and run the affected package with the default 100 checks. Inspect the statistics and any warnings. Then increase the case count and try several recorded seeds. The following commands assume a property named `TestQueue` in the current package:
@@ -2034,7 +2097,7 @@ go test -count=1 -run '^TestQueue$' -pbt.checks=1000000 -pbt.budget=30s -pbt.see
 
 [Budget](04-properties.md#time-budgets) caps search time, while the case limit can end it earlier. For targeted properties, increase `-pbt.searchsteps`. Neither setting interrupts a blocked call.
 
-Use `-pbt.failures=3` to collect several causes in one run. Assign stable [Signature names](03-shrinking.md#the-failure-stays-the-same) when causes share an assertion site. Read `-pbt.json=runs.jsonl` for structured run results instead of parsing console text. Use `-pbt.observe=observations` for [OpenPBTStats records that Tyche reads](04-properties.md#machine-readable-output).
+Use `-pbt.failures=3` to collect several causes in one run. Assign stable [Signature names](03-shrinking.md#the-failure-stays-the-same) when causes share an assertion site. Read `failures[].messages`, `failures[].stateful` and `saved_cases` from `-pbt.json=runs.jsonl`. These fields give you the assertions' messages, command history and replay outcomes without parsing the console. Use `-pbt.observe=observations` for [OpenPBTStats records that Tyche reads](04-properties.md#machine-readable-output).
 
 Try [CoverageGuided](08-targeted.md#searching-with-code-coverage) when nested comparisons make random progress difficult:
 
@@ -2046,7 +2109,9 @@ Select the packages under test with `-coverpkg`. Run the property alone and avoi
 
 ## Investigate a failure
 
-Keep the saved case under `testdata/pbt` and run the report's `reproduce:` command. Use `-pbt.replay=FILE` to replay a particular saved case. Record the Go, pbt and project versions: generator changes can change the meaning of saved choices. Inspect a `HealthStale` warning before treating replay as the original input.
+Read `failures[].messages` and `failures[].stateful` in the JSON report to find what failed and which commands ran. Keep the saved case under `testdata/pbt` and run `failures[].reproduce`. Use `-pbt.replay=FILE` to replay a particular saved case. Record the Go, pbt and project versions because generator changes can change the meaning of saved choices.
+
+After a fix, find the file in `saved_cases` and confirm that its `status` is `passes`. Check `stale` as well. If it is true, the replay's draws differ from the saved comments. Recover the original input and test it explicitly before counting the replay as evidence of the fix.
 
 Add the minimal input to an ordinary regression test when that makes the defect easier to inspect. Confirm that it fails against the unchanged code. For a sequential stateful failure, [Causality](05-stateful.md#finding-the-step-that-caused-a-failure) can suggest an earlier command that made the failure likely. Its sampled rates guide investigation; they do not establish the cause by themselves.
 

@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.5.4</div>
+<div class="version">pbt v0.6.0</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -410,7 +410,11 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </tr>
 <tr>
 <td><code>failures</code>、<code>witness</code></td>
-<td>失敗の識別子、描画した取り出し、保存先のパス、再現のコマンド。<code>witness</code> は <code>CheckExists</code> が成功したときだけ</td>
+<td><code>identity</code>、<code>headline</code>、<code>draws</code>、<code>saved_path</code>、<code>reproduce</code>、<code>messages</code>、<code>logs</code>、<code>panic</code>、<code>stateful</code> を持つケース</td>
+</tr>
+<tr>
+<td><code>saved_cases</code></td>
+<td><code>path</code>、<code>source</code>、<code>status</code>、<code>identity</code>、<code>stale</code>、<code>error</code> を持つ再実行の記録</td>
 </tr>
 <tr>
 <td><code>health</code>、<code>statistics</code>、<code>objectives</code></td>
@@ -418,7 +422,10 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </tr>
 </tbody>
 </table>
-<p><code>status</code> は <code>passed</code>、<code>failed</code>、<code>gave_up</code>、<code>no_witness</code>、<code>error</code> のどれかです。取り出しの値は描画した文字列で、<code>ReportLimit</code> と <code>ReportDepth</code> に従います。有限でない数は、文字列の <code>NaN</code>、<code>+Inf</code>、<code>-Inf</code> で表します。</p>
+<p><code>status</code> は <code>passed</code>、<code>failed</code>、<code>gave_up</code>、<code>no_witness</code>、<code>error</code> のどれかです。取り出しの値は描画した文字列で、<code>ReportLimit</code> と <code>ReportDepth</code> に従います。有限でない数は、文字列の <code>NaN</code>、<code>+Inf</code>、<code>-Inf</code> で表します。文字列はHTML向けにエスケープしないので、<code>&lt;nil&gt;</code> や <code>&amp;T{...}</code> はテキストの報告と同じ形で現れます。</p>
+<p><code>witness</code> は <code>CheckExists</code> が成功したときだけ現れます。ケースの <code>messages</code> と <code>logs</code> には、<code>OnFail</code> の出力も含めて、報告のエラーとログの行がそれぞれ順に入ります。pbtは報告するケースごとにコールバックを1回、JSONを組み立てる前に実行します。<code>panic</code> は <code>null</code> か、テキストの報告に載る値の文字列 <code>value</code> とスタックフレーム <code>frames</code> を持ちます。</p>
+<p><code>stateful</code> は <code>null</code> か、最初のステートフルな失敗を記録したオブジェクトです。<code>mode</code> は <code>sequential</code> か <code>parallel</code> です。<code>failure</code> は <code>precondition</code>、<code>postcondition</code>、<code>panic</code>、<code>no_interleaving</code> のどれかです。<code>branch</code> と <code>step</code> の番号は1から始まり、該当しない場合は0です。<code>command</code> は呼び出しの形で、<code>error</code> はエラー、<code>model_state</code> はログに載るモデル状態か <code>null</code> です。<code>history</code> は逐次実行の呼び出しか並行実行の前段を、<code>branches</code> は実行した枝ごとの履歴を持ちます。履歴の各要素には <code>step</code>、<code>var</code>、<code>call</code>、<code>result</code>、<code>panic</code> が入ります。パニックした呼び出しでは <code>result</code> が空になり、<code>panic</code> に値の文字列が入ります。それ以外では <code>panic</code> は <code>null</code> です。<code>stateful</code> の結果、パニックの値、エラー、モデル状態には <code>ReportLimit</code> が適用されます。</p>
+<p><code>saved_cases</code> には、明示的に指定した再実行（<code>source: &quot;replay&quot;</code>）が先に入り、続いてテストデータのディレクトリのファイル（<code>source: &quot;testdata&quot;</code>）がファイル名順に入ります。明示的に指定したファイルが同じディレクトリにあっても、1つのパスは1度だけ載ります。<code>NoReplay</code> はディレクトリを対象から外し、<code>CheckExists</code> は空の配列を出力します。ケースの <code>status</code> は <code>fails</code>（失敗）、<code>passes</code>（通過）、<code>discarded</code>（プロパティか生成器が破棄）、<code>invalid</code>（読み取りか復号に失敗）、<code>not_replayed</code>（失敗数の上限に達した後に列挙）のどれかです。<code>fails</code> の場合だけ <code>identity</code> に失敗の識別子が入り、<code>invalid</code> の場合だけ <code>error</code> にエラーが入ります。それぞれ、ほかの状態では空文字列です。<code>stale</code> は、再実行の取り出しが保存済みのコメントと <code>HealthStale</code> の比較で食い違うことを示し、ヘルスチェックが無効でも設定されます。自動で再実行したケースが通過すると、<code>Verbose</code> または <code>-pbt.v</code> は <code>[pbt] saved counterexample &lt;path&gt; passes; go test replays it until the file is deleted</code> と1行出力します。</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#cf222e">func</span><span style="color:#fff"> </span><span style="color:#6639ba">checkRecordedRun</span><span style="color:#1f2328">(</span><span style="color:#1f2328">tb</span><span style="color:#fff"> </span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#1f2328">TB</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#1f2328">reportPath</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#1f2328">observationDir</span><span style="color:#fff"> </span><span style="color:#cf222e">string</span><span style="color:#1f2328">)</span><span style="color:#fff"> </span><span style="color:#1f2328">{</span><span style="color:#fff">
 </span></span></span><span style="display:flex;"><span><span style="color:#fff">	</span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#6639ba">Check</span><span style="color:#1f2328">(</span><span style="color:#1f2328">tb</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#cf222e">func</span><span style="color:#1f2328">(</span><span style="color:#1f2328">t</span><span style="color:#fff"> </span><span style="color:#0550ae">*</span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#1f2328">T</span><span style="color:#1f2328">)</span><span style="color:#fff"> </span><span style="color:#1f2328">{</span><span style="color:#fff">
 </span></span></span><span style="display:flex;"><span><span style="color:#fff">		</span><span style="color:#1f2328">n</span><span style="color:#fff"> </span><span style="color:#0550ae">:=</span><span style="color:#fff"> </span><span style="color:#1f2328">pbt</span><span style="color:#1f2328">.</span><span style="color:#6639ba">IntRange</span><span style="color:#1f2328">(</span><span style="color:#0550ae">0</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#0550ae">9</span><span style="color:#1f2328">).</span><span style="color:#6639ba">Draw</span><span style="color:#1f2328">(</span><span style="color:#1f2328">t</span><span style="color:#1f2328">,</span><span style="color:#fff"> </span><span style="color:#0a3069">&#34;n&#34;</span><span style="color:#1f2328">)</span><span style="color:#fff">
@@ -492,7 +499,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">縮小</a></span>
 <span><a href="05-stateful">ステートフルテスト</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.5.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.6.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

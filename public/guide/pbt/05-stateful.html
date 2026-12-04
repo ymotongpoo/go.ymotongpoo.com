@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.5.4</div>
+<div class="version">pbt v0.6.0</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -192,7 +192,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span><span style="display:flex;"><span><span style="color:#fff">	</span><span style="color:#cf222e">return</span><span style="color:#fff"> </span><span style="color:#cf222e">nil</span><span style="color:#fff">
 </span></span></span><span style="display:flex;"><span><span style="color:#1f2328">}</span><span style="color:#fff">
 </span></span></span></code></pre><p>The report shows the program, the history of the run and the model state before the step that failed.</p>
-<pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] property failed after 5 passed checks and 81 shrink steps (size 6)
+<pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] property failed after 5 passed checks and 84 shrink steps (size 6)
 </span></span><span style="display:flex;"><span>[pbt] cmds (Commands) = Program{
 </span></span><span style="display:flex;"><span>[pbt]     var1 = issue()
 </span></span><span style="display:flex;"><span>[pbt]     var2 = close(var1)
@@ -205,6 +205,22 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] log: model state before step 3: []
 </span></span><span style="display:flex;"><span>[pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
 </span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestQueue&#39; -pbt.seed=0x1
+</span></span></code></pre><p>The JSON report carries the same failure as structured data. This is the <code>failures[0].stateful</code> object from <code>TestQueueJSONReport</code>, with the rest of the run and case omitted.</p>
+<pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#1f2328">{</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;mode&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;sequential&#34;</span><span style="color:#1f2328">,</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;failure&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;postcondition&#34;</span><span style="color:#1f2328">,</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;branch&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0550ae">0</span><span style="color:#1f2328">,</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;step&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0550ae">3</span><span style="color:#1f2328">,</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;command&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;open()&#34;</span><span style="color:#1f2328">,</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;error&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;1 open tickets, want 0&#34;</span><span style="color:#1f2328">,</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;history&#34;</span><span style="color:#1f2328">:</span> <span style="color:#1f2328">[</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#1f2328">{</span><span style="color:#0550ae">&#34;step&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0550ae">1</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;var&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;var1&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;call&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;issue()&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;result&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;1&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;panic&#34;</span><span style="color:#1f2328">:</span> <span style="color:#cf222e">null</span><span style="color:#1f2328">},</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#1f2328">{</span><span style="color:#0550ae">&#34;step&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0550ae">2</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;var&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;var2&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;call&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;close(var1)&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;result&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;&lt;nil&gt;&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;panic&#34;</span><span style="color:#1f2328">:</span> <span style="color:#cf222e">null</span><span style="color:#1f2328">},</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#1f2328">{</span><span style="color:#0550ae">&#34;step&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0550ae">3</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;var&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;var3&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;call&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;open()&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;result&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;1&#34;</span><span style="color:#1f2328">,</span> <span style="color:#0550ae">&#34;panic&#34;</span><span style="color:#1f2328">:</span> <span style="color:#cf222e">null</span><span style="color:#1f2328">}</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#1f2328">],</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;branches&#34;</span><span style="color:#1f2328">:</span> <span style="color:#1f2328">[],</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;model_state&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;[]&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#1f2328">}</span>
 </span></span></code></pre><p>The first failing sequence had several issues and closes. The shrinker removed commands one by one, regenerating the following commands from the new model state and checking their preconditions, until three remained: the shortest program that shows the leak. The failure is keyed by the check and the command, &quot;postcondition of open&quot;, so shrinking does not trade it for a different failure.</p>
 <p>A command that picks an earlier result with <code>SampledFrom(model)</code> draws an index into the model. Deleting an earlier command shifts the model, and the same index then picks another result. When removing commands one by one gets stuck, the shrinker deletes a command and moves such an index by one in the same step, and deletes a command that adds to the model together with a later one that removes it again.</p>
 <h2 id="finding-the-step-that-caused-a-failure">Finding the step that caused a failure</h2>
@@ -272,7 +288,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="04-properties">Properties and runs</a></span>
 <span><a href="06-parallel">Parallel testing</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.5.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.6.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

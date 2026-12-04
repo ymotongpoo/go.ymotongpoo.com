@@ -184,7 +184,7 @@ var displayNameProperty = func(t *pbt.T) {
 ```
 
 ```text
-[pbt] property failed after 3 passed checks and 189 shrink steps (size 4)
+[pbt] property failed after 3 passed checks and 298 shrink steps (size 4)
 [pbt] user (user) = snippets.User{Name:"aaaaaaaaa", Age:0, Email:"aaaaaaaaa@example.com"}
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0

@@ -1,4 +1,4 @@
-# pbt 利用ガイド（v0.5.4）
+# pbt 利用ガイド（v0.6.0）
 
 > Goのプロパティベーステストライブラリpbtの利用ガイドを1つのファイルにまとめたものです。文書の索引は https://go.ymotongpoo.com/pbt/guide/llms.txt にあります。
 
@@ -12,7 +12,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 機能の範囲はErlangの[PropEr](https://proper-testing.github.io/)に合わせています。
 分布を利用者が制御できる生成器、その制御を確かめる統計、モデルに対するステートフルテストと並行テスト、状態機械、標的型探索、存在性のプロパティです。
 
-このガイドはpbt v0.5.4を対象にしています。
+このガイドはpbt v0.6.0を対象にしています。
 `go test` でテストを書いていることを前提にしています。
 関数ごとの説明は[パッケージドキュメント](https://pkg.go.dev/go.ymotongpoo.com/pbt)にあります。
 ここでは、部品どうしがどう組み合わさるか、どの場面でどれを使うかを説明します。
@@ -20,7 +20,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 ## インストール
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.5.4
+go get go.ymotongpoo.com/pbt@v0.6.0
 ```
 
 pbtはGo 1.25以降で動き、標準ライブラリ以外に依存しません。
@@ -317,7 +317,7 @@ var displayNameProperty = func(t *pbt.T) {
 ```
 
 ```text
-[pbt] property failed after 3 passed checks and 189 shrink steps (size 4)
+[pbt] property failed after 3 passed checks and 298 shrink steps (size 4)
 [pbt] user (user) = snippets.User{Name:"aaaaaaaaa", Age:0, Email:"aaaaaaaaa@example.com"}
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0
@@ -1238,12 +1238,39 @@ pbtを更新した後は、再帰的な型に `Make` を使うプロパティの
 | `test`、`seed`、`kind`、`status`、`errors` | テスト名、16進数のシード、`check` か `exists`、結果、エラーメッセージ |
 | `checks_passed`、`rejected`、`discards` | 探索の件数。再実行と縮小は含まない。`rejected` は失敗した候補の数 |
 | `budget_exhausted`、`durations_seconds` | 時間で探索が終わったか。全体、探索、縮小の所要時間 |
-| `failures`、`witness` | 失敗の識別子、描画した取り出し、保存先のパス、再現のコマンド。`witness` は `CheckExists` が成功したときだけ |
+| `failures`、`witness` | `identity`、`headline`、`draws`、`saved_path`、`reproduce`、`messages`、`logs`、`panic`、`stateful` を持つケース |
+| `saved_cases` | `path`、`source`、`status`、`identity`、`stale`、`error` を持つ再実行の記録 |
 | `health`、`statistics`、`objectives` | 診断、ラベル、カバレッジの要求、測定値、最良の効用 |
 
 `status` は `passed`、`failed`、`gave_up`、`no_witness`、`error` のどれかです。
 取り出しの値は描画した文字列で、`ReportLimit` と `ReportDepth` に従います。
 有限でない数は、文字列の `NaN`、`+Inf`、`-Inf` で表します。
+文字列はHTML向けにエスケープしないので、`<nil>` や `&T{...}` はテキストの報告と同じ形で現れます。
+
+`witness` は `CheckExists` が成功したときだけ現れます。
+ケースの `messages` と `logs` には、`OnFail` の出力も含めて、報告のエラーとログの行がそれぞれ順に入ります。
+pbtは報告するケースごとにコールバックを1回、JSONを組み立てる前に実行します。
+`panic` は `null` か、テキストの報告に載る値の文字列 `value` とスタックフレーム `frames` を持ちます。
+
+`stateful` は `null` か、最初のステートフルな失敗を記録したオブジェクトです。
+`mode` は `sequential` か `parallel` です。
+`failure` は `precondition`、`postcondition`、`panic`、`no_interleaving` のどれかです。
+`branch` と `step` の番号は1から始まり、該当しない場合は0です。
+`command` は呼び出しの形で、`error` はエラー、`model_state` はログに載るモデル状態か `null` です。
+`history` は逐次実行の呼び出しか並行実行の前段を、`branches` は実行した枝ごとの履歴を持ちます。
+履歴の各要素には `step`、`var`、`call`、`result`、`panic` が入ります。
+パニックした呼び出しでは `result` が空になり、`panic` に値の文字列が入ります。
+それ以外では `panic` は `null` です。
+`stateful` の結果、パニックの値、エラー、モデル状態には `ReportLimit` が適用されます。
+
+`saved_cases` には、明示的に指定した再実行（`source: "replay"`）が先に入り、続いてテストデータのディレクトリのファイル（`source: "testdata"`）がファイル名順に入ります。
+明示的に指定したファイルが同じディレクトリにあっても、1つのパスは1度だけ載ります。
+`NoReplay` はディレクトリを対象から外し、`CheckExists` は空の配列を出力します。
+ケースの `status` は `fails`（失敗）、`passes`（通過）、`discarded`（プロパティか生成器が破棄）、`invalid`（読み取りか復号に失敗）、`not_replayed`（失敗数の上限に達した後に列挙）のどれかです。
+`fails` の場合だけ `identity` に失敗の識別子が入り、`invalid` の場合だけ `error` にエラーが入ります。
+それぞれ、ほかの状態では空文字列です。
+`stale` は、再実行の取り出しが保存済みのコメントと `HealthStale` の比較で食い違うことを示し、ヘルスチェックが無効でも設定されます。
+自動で再実行したケースが通過すると、`Verbose` または `-pbt.v` は `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted` と1行出力します。
 
 ```go
 func checkRecordedRun(tb pbt.TB, reportPath, observationDir string) {
@@ -1514,7 +1541,7 @@ func (q *leakyQueue) Close(id int) error {
 報告には、プログラム、実行の履歴、失敗したステップの前のモデル状態が載ります。
 
 ```text
-[pbt] property failed after 5 passed checks and 81 shrink steps (size 6)
+[pbt] property failed after 5 passed checks and 84 shrink steps (size 6)
 [pbt] cmds (Commands) = Program{
 [pbt]     var1 = issue()
 [pbt]     var2 = close(var1)
@@ -1527,6 +1554,27 @@ func (q *leakyQueue) Close(id int) error {
 [pbt] log: model state before step 3: []
 [pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
 [pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
+```
+
+JSONの報告では、同じ失敗を構造化データとして読めます。
+次は `TestQueueJSONReport` が出力した `failures[0].stateful` で、実行とケースの残りのフィールドは省いています。
+
+```json
+{
+  "mode": "sequential",
+  "failure": "postcondition",
+  "branch": 0,
+  "step": 3,
+  "command": "open()",
+  "error": "1 open tickets, want 0",
+  "history": [
+    {"step": 1, "var": "var1", "call": "issue()", "result": "1", "panic": null},
+    {"step": 2, "var": "var2", "call": "close(var1)", "result": "<nil>", "panic": null},
+    {"step": 3, "var": "var3", "call": "open()", "result": "1", "panic": null}
+  ],
+  "branches": [],
+  "model_state": "[]"
+}
 ```
 
 最初に失敗した列には、発行とクローズが何回も含まれていました。
@@ -1945,7 +1993,7 @@ var poolProperty = func(t *pbt.T) {
 ```
 
 ```text
-[pbt] property failed after 41 passed checks and 3005 shrink steps (size 26)
+[pbt] property failed after 41 passed checks and 3384 shrink steps (size 26)
 [pbt] utility queue = 1
 [pbt] utility wait = 101
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
@@ -2623,6 +2671,53 @@ Goの型には[Makeかpbtgen](09-types.md)を使い、型で表せない制約�
 チェック数を増やす前に、ヘルスチェックの警告を確かめます。
 大きな探索で選択の重複が無駄になるなら、`WarnHealth(HealthDuplicate)` を有効にします。
 
+## プロパティが失敗することを確かめる
+
+通過した結果を信頼する前に、意図的にバグを入れ、想定した理由でプロパティが失敗することを確かめてください。
+[`queueProperty(newQueue)`](05-stateful.md#失敗を読む)のように、プロパティが実装を引数で受け取る形にします。
+バグを入れるのはテストコードだけです。
+チケットを取り除き忘れるキューは、本物のキューを包み、チケットを閉じる処理だけを変えた変異体です。
+オラクルごとに少なくとも1つの変異体を試してください。
+オラクルがバグを検出できると確かめるまでは、プロパティが通過しても根拠としては弱いままです。
+
+検査をテストスイートに残すには、`pbt.TB` を実装するレコーダーを使います。
+レコーダーを通じて変異体を試し、想定した失敗が記録されたことを検査します。
+`NoSave` を指定すると、意図的に起こした失敗は `testdata/pbt` に保存されません。
+
+```go
+type mutantRecorder struct {
+	name string
+	errs []string
+}
+
+func (r *mutantRecorder) Helper()             {}
+func (r *mutantRecorder) Name() string        { return r.name }
+func (r *mutantRecorder) Logf(string, ...any) {}
+func (r *mutantRecorder) Errorf(format string, args ...any) {
+	r.errs = append(r.errs, fmt.Sprintf(format, args...))
+}
+
+func TestQueuePropertyCatchesLeak(t *testing.T) {
+	rec := &mutantRecorder{name: t.Name()}
+	pbt.Check(rec, queueProperty(func() ticketQueue {
+		return &leakyQueue{Queue{open: map[int]bool{}}}
+	}), pbt.Seed(1), pbt.NoSave(), pbt.NoReplay())
+
+	want := "postcondition of open() failed: 1 open tickets, want 0"
+	if len(rec.errs) != 1 || !strings.Contains(rec.errs[0], want) {
+		t.Fatalf("expected %q, got %q", want, rec.errs)
+	}
+}
+```
+
+ある条件が成り立つときだけアサーションを評価するなら、分岐の前に、すべてのケースでその条件を `Cover` に渡してください。
+最低割合に正の値を指定して `CheckCoverage` を有効にすると、アサーションが一度も実行されない場合にテストが失敗します。
+詳しくは[カバレッジを検査する](02-distribution.md#カバレッジを検査する)を参照してください。
+
+オラクルは実装から独立させてください。
+同じアルゴリズムで期待値を計算すると、実装と同じ誤りを繰り返すことがあります。
+[オラクルを選ぶ](#オラクルを選ぶ)の表から、実装とは独立した検査を選びます。
+
 ## 段階を踏んで走らせる
 
 まず、変更したパッケージをデフォルトの100チェックでコンパイルして実行します。
@@ -2642,7 +2737,8 @@ go test -count=1 -run '^TestQueue$' -pbt.checks=1000000 -pbt.budget=30s -pbt.see
 
 `-pbt.failures=3` を使うと、1回の実行で複数の原因を集められます。
 原因が同じアサーションの位置を共有するときは、安定した[Signatureの名前](03-shrinking.md#失敗は同じものに保たれる)を付けてください。
-実行の結果は、コンソールの文字列を解析するかわりに `-pbt.json=runs.jsonl` から読みます。
+`-pbt.json=runs.jsonl` で出力したJSONから `failures[].messages`、`failures[].stateful`、`saved_cases` を読みます。
+コンソールの出力を解析せずに、アサーションのメッセージ、コマンドの履歴、再実行の結果を確認できます。
 [Tycheが読むOpenPBTStatsの記録](04-properties.md#機械可読の出力)には `-pbt.observe=observations` を使います。
 
 入れ子の比較のせいでランダムな探索が進まないときは、[CoverageGuided](08-targeted.md#コードカバレッジで探索する)を試してください。
@@ -2657,11 +2753,16 @@ go test -count=1 -run '^TestQueue$' -cover -coverpkg=./... -pbt.coverage -pbt.ch
 
 ## 失敗を調べる
 
-`testdata/pbt` の下の保存したケースは残し、報告の `reproduce:` のコマンドを実行してください。
+JSONの `failures[].messages` と `failures[].stateful` を読み、何が失敗し、どのコマンドが実行されたかを確かめます。
+`testdata/pbt` の下の保存したケースは残し、`failures[].reproduce` のコマンドを実行してください。
 特定の保存したケースを再実行するには `-pbt.replay=FILE` を使います。
 Go、pbt、プロジェクトのバージョンを記録しておきます。
 生成器が変わると、保存した選択の意味が変わることがあるからです。
-`HealthStale` の警告が出たら、再実行が元の入力を試していると考える前に、その内容を確かめてください。
+
+修正後は `saved_cases` で該当するファイルを探し、`status` が `passes` になったことを確かめます。
+`stale` も確認してください。
+`true` なら、再実行の取り出しが保存済みのコメントと食い違っています。
+修正の確認には、元の入力を取り出して明示的にテストしてください。
 
 欠陥を調べやすくなるなら、最小の入力を通常の回帰テストに書き足します。
 そのテストが、変更していないコードで失敗することを確かめてください。
