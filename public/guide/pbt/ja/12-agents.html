@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.7.1</div>
+<div class="version">pbt v0.8.0</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -307,7 +307,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span><span style="color:#0550ae">}</span>
 </span></span><span style="display:flex;"><span><span style="color:#953800">reports</span><span style="color:#0550ae">=</span><span style="color:#cf222e">$(</span>mktemp -d<span style="color:#cf222e">)</span>
 </span></span><span style="display:flex;"><span>run_reports <span style="color:#0a3069">&#34;</span><span style="color:#953800">$reports</span><span style="color:#0a3069">/head&#34;</span>
-</span></span></code></pre><p>入力を試さなくなった保存ケースを一覧にします。<code>discarded</code> のケースは <code>Assume</code>、<code>Skip</code> または生成器に破棄されたもので、pbtはこれを警告しません。<code>stale</code> のケースは、保存したコメントと異なる値を取り出して再実行されています。<code>invalid</code> のファイルは、読めなかったか復号できなかったものです。</p>
+</span></span></code></pre><p>入力を試さなくなった保存ケースを一覧にします。<code>discarded</code> のケースは <code>Assume</code>、<code>Skip</code> または生成器に破棄されたものです。<code>HealthStale</code> がこれを警告しますが、<code>go test</code> は <code>-v</code> か <code>-json</code> を付けないと通過したテストのログを表示しないので、状態はレポートから読み取ってください。<code>stale</code> のケースは、保存したコメントと異なる値を取り出して再実行されています。<code>invalid</code> のファイルは、読めなかったか復号できなかったものです。</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>jq -r <span style="color:#0a3069">&#39;.test as $t | .saved_cases[]
 </span></span></span><span style="display:flex;"><span><span style="color:#0a3069">  | select(.stale or (.status != &#34;passes&#34; and .status != &#34;fails&#34;))
 </span></span></span><span style="display:flex;"><span><span style="color:#0a3069">  | &#34;\($t): \(.path): \(.status)\(if .stale then &#34;, stale&#34; else &#34;&#34; end)\(if .error != &#34;&#34; then &#34;: &#34; + .error else &#34;&#34; end)&#34;&#39;</span> <span style="color:#0a3069">\
@@ -383,13 +383,14 @@ def compare($t; $x; $y):
 </span></span><span style="display:flex;"><span>TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
 </span></span><span style="display:flex;"><span>TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
 </span></span><span style="display:flex;"><span>TestHalf: 7 discards (base: 0)
+</span></span><span style="display:flex;"><span>TestHalf: new HealthStale note
 </span></span></code></pre><p>ラベル <code>negative</code> が消えたのは、生成器が負の数を作らなくなったからです。差分を見ればそれが確かめられます。狭まった入力でもまだ契約を試せているかを検討してください。</p>
 
 <div class="pager">
 <span>← <a href="11-reference">次に読むもの</a></span>
 <span></span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.7.1 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.8.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

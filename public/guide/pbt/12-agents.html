@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.7.1</div>
+<div class="version">pbt v0.8.0</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -307,7 +307,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span><span style="color:#0550ae">}</span>
 </span></span><span style="display:flex;"><span><span style="color:#953800">reports</span><span style="color:#0550ae">=</span><span style="color:#cf222e">$(</span>mktemp -d<span style="color:#cf222e">)</span>
 </span></span><span style="display:flex;"><span>run_reports <span style="color:#0a3069">&#34;</span><span style="color:#953800">$reports</span><span style="color:#0a3069">/head&#34;</span>
-</span></span></code></pre><p>List the saved cases that no longer test their input. A <code>discarded</code> case was skipped by <code>Assume</code>, <code>Skip</code> or a generator, and pbt does not warn about it. A <code>stale</code> case replays draws that differ from the saved comments. An <code>invalid</code> file could not be read or decoded.</p>
+</span></span></code></pre><p>List the saved cases that no longer test their input. A <code>discarded</code> case was skipped by <code>Assume</code>, <code>Skip</code> or a generator. <code>HealthStale</code> warns about it, but <code>go test</code> without <code>-v</code> or <code>-json</code> does not print the log of a passing test, so read the status from the report. A <code>stale</code> case replays draws that differ from the saved comments. An <code>invalid</code> file could not be read or decoded.</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>jq -r <span style="color:#0a3069">&#39;.test as $t | .saved_cases[]
 </span></span></span><span style="display:flex;"><span><span style="color:#0a3069">  | select(.stale or (.status != &#34;passes&#34; and .status != &#34;fails&#34;))
 </span></span></span><span style="display:flex;"><span><span style="color:#0a3069">  | &#34;\($t): \(.path): \(.status)\(if .stale then &#34;, stale&#34; else &#34;&#34; end)\(if .error != &#34;&#34; then &#34;: &#34; + .error else &#34;&#34; end)&#34;&#39;</span> <span style="color:#0a3069">\
@@ -383,13 +383,14 @@ def compare($t; $x; $y):
 </span></span><span style="display:flex;"><span>TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
 </span></span><span style="display:flex;"><span>TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
 </span></span><span style="display:flex;"><span>TestHalf: 7 discards (base: 0)
+</span></span><span style="display:flex;"><span>TestHalf: new HealthStale note
 </span></span></code></pre><p>Here the label <code>negative</code> disappears because the generator no longer produces negative numbers. The diff confirms it. Ask whether the narrower input still tests the contract.</p>
 
 <div class="pager">
 <span>← <a href="11-reference">Where to go next</a></span>
 <span></span>
 </div>
-<footer>pbt user guide for pbt v0.7.1 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.8.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

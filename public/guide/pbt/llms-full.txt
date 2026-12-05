@@ -1,4 +1,4 @@
-# pbt user guide (v0.7.1)
+# pbt user guide (v0.8.0)
 
 > The user guide of pbt, a property-based testing library for Go, in one file. The index of the documentation is https://go.ymotongpoo.com/pbt/guide/llms.txt.
 
@@ -8,12 +8,12 @@
 
 pbt is a property-based testing library for Go. A property is a test that must hold for every input of some shape. pbt generates the inputs, shrinks a failing one to a small case, and saves that case so that the next `go test` run replays it. The feature set follows Erlang's [PropEr](https://proper-testing.github.io/): generators whose distribution you control, statistics to check that control, stateful and parallel command testing, state machines, targeted search, and existential properties.
 
-This guide describes pbt v0.7.1. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
+This guide describes pbt v0.8.0. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
 
 ## Install
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.7.1
+go get go.ymotongpoo.com/pbt@v0.8.0
 ```
 
 pbt needs Go 1.25 or later and has no dependencies outside the standard library. Import it as `go.ymotongpoo.com/pbt`.
@@ -394,14 +394,14 @@ The run stopped after 125 cases, once the interval excluded 30%. The observed sh
 
 ## Health checks
 
-Statistics answer the questions you ask. Health checks answer the ones you might not think of: whether the run spends its cases well. `Check` watches every run and warns about wasted input, expensive generation and changes to saved inputs. An optional check also detects repeated choices.
+Statistics answer the questions you ask. Health checks answer the ones you might not think of: whether the run spends its cases well. `Check` watches every run and warns about wasted input, expensive generation and saved cases that no longer test their input. An optional check also detects repeated choices.
 
 | Check | Warns when |
 | --- | --- |
 | `HealthFilter` | half of the cases, and at least 20, are discarded by `Assume`, `Skip` or a `Filter` that gave up; or a `Filter` rejects nine values in ten over at least 100 |
 | `HealthLarge` | a fifth of the cases draw more than 10,000 choices |
 | `HealthSlow` | drawing the values takes 10 ms per case and a second in all, not counting the property's own work |
-| `HealthStale` | a saved case's draw comments differ from the draws produced by replay; warns by default |
+| `HealthStale` | a saved case's draw comments differ from the draws produced by replay, or the replay is discarded; warns by default |
 | `HealthDuplicate` | fewer than half the inputs have distinct choice sequences over at least 20 non-discarded random cases; off by default |
 
 A property that keeps only long strings shows the first one.
@@ -424,11 +424,11 @@ var longNameProperty = func(t *pbt.T) {
 
 The run passed, but it ran 729 cases to get its 100, and the warning names the line that threw the rest away. A generator that builds long strings, `StringN(8, 40)`, removes the waste. The warning names the busiest sources: the description of a `Filter`, or the line of an `Assume` or a `Skip`. `HealthLarge` names the draws that consumed the most choices.
 
-All health checks except `HealthDuplicate` warn by default, the way `Cover` does, and the run passes. `CheckHealth()` makes `HealthFilter` and `HealthLarge` fail a passing run. `CheckHealth(HealthSlow)` adds the timing check, which is left out by default because a loaded CI machine can trip it. `CheckHealth(HealthStale)` makes stale replay fail a passing run; `CheckHealth()` leaves it as a warning because generators can change intentionally. `IgnoreHealth(checks...)` hides a check and wins over both `CheckHealth` and `WarnHealth`.
+All health checks except `HealthDuplicate` warn by default, the way `Cover` does, and the run passes. `CheckHealth()` makes `HealthFilter` and `HealthLarge` fail a passing run. `CheckHealth(HealthSlow)` adds the timing check, which is left out by default because a loaded CI machine can trip it. `CheckHealth(HealthStale)` makes stale replay fail a passing run; `CheckHealth()` leaves it as a warning because a generator or an `Assume` can change intentionally. `IgnoreHealth(checks...)` hides a check and wins over both `CheckHealth` and `WarnHealth`.
 
 The flags `-pbt.checkhealth` and `-pbt.ignorehealth` take the same names for every `Check` of a `go test` run, for example `-pbt.checkhealth=default,slow`. Two more checks, `HealthFlaky` and `HealthShrink`, apply to failing runs; chapter 3 describes them.
 
-`HealthStale` means that the same saved choices now describe different draw text. It does not mean that a fixed bug still fails. The warning identifies the file and the first changed draw. [Chapter 4](04-properties.md#seeds-saved-cases-and-replay) explains what to inspect before trusting the replay.
+`HealthStale` means that a saved case no longer tests the input that it was saved for. Either the same saved choices now describe different draw text, or `Assume`, `Skip` or a generator discards the replay. It does not mean that a fixed bug still fails. The warning identifies the file, and the first changed draw or what discarded the replay. [Chapter 4](04-properties.md#seeds-saved-cases-and-replay) explains what to inspect before trusting the replay.
 
 `WarnHealth(HealthDuplicate)` or `-pbt.warnhealth=duplicate` enables the duplicate warning. `CheckHealth(HealthDuplicate)` enables it as an error. `WarnHealth()` with no arguments changes nothing. Health flags and options add up; `WarnHealth` cannot downgrade a check that `CheckHealth` makes an error.
 
@@ -932,7 +932,29 @@ The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text 
 
 `HealthStale` warns by default when saved draw comments differ from the current replay's draws. A changed generator can turn the same choices into another input. Compare the warning's saved and current text, then test the original value explicitly if it still matters. A passing stale replay does not establish that the original regression is fixed.
 
-The comparison uses rendered text, not deep equality. Truncation can hide changes, and pbt skips draws with unstable representations such as pointers or custom formatters. `CheckHealth(HealthStale)` or `-pbt.checkhealth=stale` makes the warning fail a passing run. `IgnoreHealth(HealthStale)` hides it. Replay does not rewrite the saved comments.
+The comparison uses rendered text, not deep equality. Truncation can hide changes, and pbt skips draws with unstable representations such as pointers or custom formatters. Replay does not rewrite the saved comments.
+
+`HealthStale` also warns when `Assume`, `Skip` or a generator discards the replay of a saved case. pbt does not count a discarded replay as a test, and the run still passes. In most cases the replay stops before the assertions. An earlier version of the next property failed, and pbt saved the case `n = 500`. A later change added the `Assume`.
+
+```go
+// An earlier version of this property failed for n = 500, and pbt saved the
+// case. The Assume came with a later change and discards the saved case.
+var halfProperty = func(t *pbt.T) {
+	n := pbt.IntRange(0, 1000).Draw(t, "n")
+	t.Assume(n < 500)
+	if half := n / 2; half >= 250 {
+		t.Fatalf("half of %d is %d", n, half)
+	}
+}
+```
+
+```text
+[pbt] health: HealthStale: saved case "testdata/pbt/TestHalf/94d22fc0bd876b0965b361daad874c75" is stale: the replay was discarded by Assume at replay_test.go:21 (assumption failed), so it does not count as a test (CheckHealth(HealthStale) makes this fail; IgnoreHealth(HealthStale) hides it)
+```
+
+The warning names the file and what discarded the case: the line of the `Assume` or the `Skip`, or the reason that a generator gives, such as a `Filter` that gave up. Delete the file if the property no longer applies to that input. If the input still matters, test it in an ordinary test, because the replay stays discarded.
+
+`CheckHealth(HealthStale)` or `-pbt.checkhealth=stale` makes both warnings fail a passing run. `IgnoreHealth(HealthStale)` hides them.
 
 ## Machine-readable output
 
@@ -968,7 +990,7 @@ pbt writes `go` only in runs that write a JSON report, and the saved files under
 
 `stateful` is null or describes the first stateful failure. Its `mode` is `sequential` or `parallel`. Its `failure` is `precondition`, `postcondition`, `panic` or `no_interleaving`. It gives the `branch` and `step` (numbered from 1, or 0 when inapplicable), the `command` in call form, the `error`, and the logged `model_state` or null. The `history` holds sequential calls or the parallel prefix. The `branches` hold one history per branch that ran. Each history entry has `step`, `var`, `call`, `result` and `panic`. A panic leaves `result` empty and puts the rendered value in `panic`. Otherwise `panic` is null. In `stateful`, `ReportLimit` applies to results, panic values, errors and model states.
 
-`saved_cases` lists an explicit replay first (`source: "replay"`), then files in the testdata directory in filename order (`source: "testdata"`). A path appears once, even when an explicit replay also occurs in that directory. `NoReplay` omits the directory. `CheckExists` emits an empty array. A case's `status` is `fails`, `passes`, `discarded` (by the property or generator), `invalid` (could not read or decode the file) or `not_replayed` (listed after reaching the failure limit). Only `fails` supplies a failure `identity`, and only `invalid` supplies an `error`. The strings are empty for other statuses. `stale` means the replay differs from the saved draw comments under the `HealthStale` comparison, even if that check is disabled. For each passing automatic replay, `Verbose` or `-pbt.v` logs `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted`.
+`saved_cases` lists an explicit replay first (`source: "replay"`), then files in the testdata directory in filename order (`source: "testdata"`). A path appears once, even when an explicit replay also occurs in that directory. `NoReplay` omits the directory. `CheckExists` emits an empty array. A case's `status` is `fails`, `passes`, `discarded` (by the property or generator), `invalid` (could not read or decode the file) or `not_replayed` (listed after reaching the failure limit). Only `fails` supplies a failure `identity`, and only `invalid` supplies an `error`. The strings are empty for other statuses. `stale` means the replay differs from the saved draw comments, even if `HealthStale` is disabled. It holds the result of that comparison alone, so a `discarded` case can have `stale: false`. For each passing automatic replay, `Verbose` or `-pbt.v` logs `[pbt] saved counterexample <path> passes; go test replays it until the file is deleted`.
 
 ```go
 func checkRecordedRun(tb pbt.TB, reportPath, observationDir string) {
@@ -2288,7 +2310,7 @@ reports=$(mktemp -d)
 run_reports "$reports/head"
 ```
 
-List the saved cases that no longer test their input. A `discarded` case was skipped by `Assume`, `Skip` or a generator, and pbt does not warn about it. A `stale` case replays draws that differ from the saved comments. An `invalid` file could not be read or decoded.
+List the saved cases that no longer test their input. A `discarded` case was skipped by `Assume`, `Skip` or a generator. `HealthStale` warns about it, but `go test` without `-v` or `-json` does not print the log of a passing test, so read the status from the report. A `stale` case replays draws that differ from the saved comments. An `invalid` file could not be read or decoded.
 
 ```sh
 jq -r '.test as $t | .saved_cases[]
@@ -2383,6 +2405,7 @@ TestSum: label "negative" not seen (base: 84)
 TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
 TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
 TestHalf: 7 discards (base: 0)
+TestHalf: new HealthStale note
 ```
 
 Here the label `negative` disappears because the generator no longer produces negative numbers. The diff confirms it. Ask whether the narrower input still tests the contract.
