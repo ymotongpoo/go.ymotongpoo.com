@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.8.0</div>
+<div class="version">pbt v0.8.1</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -181,29 +181,30 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <li>Issues and questions go to the <a href="https://github.com/ymotongpoo/pbt">GitHub repository</a>.</li>
 </ul>
 <h2 id="flags-at-a-glance">Flags at a glance</h2>
-<pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>go test ./... -pbt.checks=1000          # more cases
-</span></span><span style="display:flex;"><span>go test ./... -pbt.seed=0x1c3           # repeat a run
-</span></span><span style="display:flex;"><span>go test ./... -pbt.startsize=10 -pbt.maxsize=100
-</span></span><span style="display:flex;"><span>go test ./... -pbt.shrinktime=2m
-</span></span><span style="display:flex;"><span>go test ./... -pbt.checks=1000000 -pbt.budget=30s # time-limited search
-</span></span><span style="display:flex;"><span>go test ./... -pbt.searchsteps=5000     # longer targeted searches
-</span></span><span style="display:flex;"><span>go test ./... -pbt.failures=3           # collect up to three distinct failures
-</span></span><span style="display:flex;"><span>go test ./... -pbt.causality=32         # continuations per sequential prefix
-</span></span><span style="display:flex;"><span>go test ./... -pbt.warnhealth=duplicate # warn about repeated choices
-</span></span><span style="display:flex;"><span>go test ./... -pbt.checkhealth=default  # fail on wasted or oversized input
-</span></span><span style="display:flex;"><span>go test ./... -pbt.ignorehealth=slow    # hide the timing warning
-</span></span><span style="display:flex;"><span>go test ./... -pbt.nosave               # keep testdata/pbt untouched
-</span></span><span style="display:flex;"><span>go test ./... -pbt.replay=testdata/pbt/TestQueue/3f2a… -run TestQueue
-</span></span><span style="display:flex;"><span>go test ./... -pbt.v                    # summaries and shrink steps
-</span></span><span style="display:flex;"><span>go test ./... -pbt.json=runs.jsonl       # one JSON line per run
-</span></span><span style="display:flex;"><span>go test ./... -pbt.observe=observations  # OpenPBTStats files for Tyche
-</span></span><span style="display:flex;"><span>go test -cover -coverpkg=./... ./... -pbt.coverage # guide with live block coverage
+<p>Each command tests the package in the current directory. See <a href="04-properties#options-and-flags">Options and flags</a> for why <code>./...</code> fails with these flags when a test binary of the module does not link pbt.</p>
+<pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>go test -pbt.checks=1000          # more cases
+</span></span><span style="display:flex;"><span>go test -pbt.seed=0x1c3           # repeat a run
+</span></span><span style="display:flex;"><span>go test -pbt.startsize=10 -pbt.maxsize=100
+</span></span><span style="display:flex;"><span>go test -pbt.shrinktime=2m
+</span></span><span style="display:flex;"><span>go test -pbt.checks=1000000 -pbt.budget=30s # time-limited search
+</span></span><span style="display:flex;"><span>go test -pbt.searchsteps=5000     # longer targeted searches
+</span></span><span style="display:flex;"><span>go test -pbt.failures=3           # collect up to three distinct failures
+</span></span><span style="display:flex;"><span>go test -pbt.causality=32         # continuations per sequential prefix
+</span></span><span style="display:flex;"><span>go test -pbt.warnhealth=duplicate # warn about repeated choices
+</span></span><span style="display:flex;"><span>go test -pbt.checkhealth=default  # fail on wasted or oversized input
+</span></span><span style="display:flex;"><span>go test -pbt.ignorehealth=slow    # hide the timing warning
+</span></span><span style="display:flex;"><span>go test -pbt.nosave               # keep testdata/pbt untouched
+</span></span><span style="display:flex;"><span>go test -run &#39;^TestQueue$&#39; -pbt.replay=testdata/pbt/TestQueue/3f2a…
+</span></span><span style="display:flex;"><span>go test -pbt.v                    # summaries and shrink steps
+</span></span><span style="display:flex;"><span>go test -pbt.json=runs.jsonl      # one JSON line per run
+</span></span><span style="display:flex;"><span>go test -pbt.observe=observations # OpenPBTStats files for Tyche
+</span></span><span style="display:flex;"><span>go test -cover -coverpkg=./... -pbt.coverage # guide with live block coverage
 </span></span></code></pre>
 <div class="pager">
 <span>← <a href="10-formats">Standard formats</a></span>
 <span><a href="12-agents">Testing a project with an agent</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.8.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.8.1 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

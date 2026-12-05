@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.8.0</div>
+<div class="version">pbt v0.8.1</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -244,6 +244,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span><span style="display:flex;"><span><span style="color:#fff">	</span><span style="color:#1f2328">}</span><span style="color:#fff">
 </span></span></span><span style="display:flex;"><span><span style="color:#1f2328">})</span><span style="color:#fff">
 </span></span></span></code></pre><p><code>MakeCheck</code> はプロパティを <code>func(*testing.T)</code> に包みます。プロパティの表やサブテストに向いています。</p>
+<p><code>go test</code> は、起動するすべてのテストバイナリに <code>-pbt.*</code> のフラグを渡します。テストバイナリは、直接または依存先を通じてpbtをリンクしていれば、このフラグを受け付けます。pbtをリンクしないテストバイナリは、<code>flag provided but not defined</code> というエラーで終了します。そのため、モジュールにpbtをリンクしないテストバイナリが1つでもあれば、pbtを使うパッケージのテストが通っても <code>go test ./... -pbt.checks=1000</code> は失敗します。カレントディレクトリのパッケージを走らせるか、テストバイナリがpbtをリンクするパッケージを指定してください。パッケージは最初の <code>-pbt.*</code> のフラグより前に書きます。<code>go test</code> は、このフラグより後ろのパスをテストバイナリの引数として扱うからです。<a href="12-agents#%E9%80%9A%E9%81%8E%E3%81%97%E3%81%9F%E3%81%BE%E3%81%BE%E3%81%AE%E5%A4%89%E6%9B%B4%E3%82%92%E7%A2%BA%E3%81%8B%E3%82%81%E3%82%8B">12章</a>では、<code>go list</code> でこうしたパッケージを列挙し、1つずつ走らせています。</p>
 <h2 id="時間予算">時間予算</h2>
 <p><code>Budget(d)</code> か <code>-pbt.budget=d</code> は、探索に使える経過時間を制限します。デフォルトのゼロは、時間による制限をかけません。時計は保存したケースの再実行の後に動き始めます。pbtは新しいケースの前に毎回時間を確かめます。破棄したケース、標的型探索のステップ、<code>CheckCoverage</code> が延長した実行も対象です。</p>
 <p>ケースの数の上限はそのまま有効なので、<code>Budget</code> は最低限の実行時間を約束しません。指定した時間ほど走らせたいときは <code>Checks</code> を大きくしてください。<code>Maximize</code> か <code>Minimize</code> を呼ぶプロパティでは、かわりに <code>SearchSteps</code> を大きくします。</p>
@@ -383,7 +384,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <p>いくつかの原因が1つのアサーションを共有するときは、原因ごとに安定した名前を <code>t.Signature</code> に渡してください。すべての失敗が同じ行に届いても、<code>MaxFailures</code> は名前ごとに分けて集めます。<a href="03-shrinking#%E5%A4%B1%E6%95%97%E3%81%AF%E5%90%8C%E3%81%98%E3%82%82%E3%81%AE%E3%81%AB%E4%BF%9D%E3%81%9F%E3%82%8C%E3%82%8B">3章の名前付きのポートの例</a>は、パーサーが受け付けてしまう不正なポートと、拒んでしまう正しいポートを分けています。</p>
 <h2 id="シード保存したケース再実行">シード、保存したケース、再実行</h2>
 <p>すべての報告は、実行のシードを含む <code>reproduce:</code> の行で終わります。そのシードを <code>-pbt.seed</code> に渡すと、プロパティのコードとpbtのバージョンが同じであれば、失敗したケースを含む同じケースの列が繰り返されます。pbtを更新すると、同じシードから生成されるケースが変わることがあります。v0.3.2では整数生成の修正により、一部のシードで生成結果が変わります。v0.4.0では、一部の再帰的な型について <code>Make</code> が生成する値が変わり、縮小器が別の、より小さなケースに到達することがあります。保存済みのケースは、その選択の列を、インストールされているバージョンの生成器に通して再生します。pbtを更新した後は、再帰的な型に <code>Make</code> を使うプロパティの保存済みケースが、別の値を作ることがあります。</p>
-<p>失敗したケースは <code>testdata/pbt/&lt;テスト名&gt;/&lt;ハッシュ&gt;</code> にもテキストファイルとして保存されます。サイズ、コメントとして取り出した値、そして選択の列が入っています。同じテストの以後の <code>Check</code> は、新しいケースを生成する前に保存済みのケースを再実行し、まだ失敗するなら失敗にします。回帰ケースがコードとともにバージョン管理に入るわけです。バグを直した後も、このファイルは回帰テストのケースとして残してください。削除すればその再実行はなくなりますが、実行を通すためだけに削除しないでください。この挙動を調整するオプションが3つあります。<code>NoSave</code> は実行に書き込みをさせません。<code>NoReplay</code> は保存済みケースを飛ばします。<code>ReplayFile</code> またはフラグ <code>-pbt.replay=FILE</code> は、どのテストでも保存済みファイルを1つ再実行します。あるテストのケースを別のテストに渡すときや、CIのログにある失敗を手元で再現するときに使います。</p>
+<p>失敗したケースは <code>testdata/pbt/&lt;テスト名&gt;/&lt;ハッシュ&gt;</code> にもテキストファイルとして保存されます。サイズ、コメントとして取り出した値、そして選択の列が入っています。同じテストの以後の <code>Check</code> は、新しいケースを生成する前に保存済みのケースを再実行し、まだ失敗するなら失敗にします。回帰ケースがコードとともにバージョン管理に入るわけです。バグを直した後も、このファイルは回帰テストのケースとして残してください。削除すればその再実行はなくなりますが、実行を通すためだけに削除しないでください。この挙動を調整するオプションが3つあります。<code>NoSave</code> は実行に書き込みをさせません。<code>NoReplay</code> は保存済みケースを飛ばします。<code>ReplayFile</code> またはフラグ <code>-pbt.replay=FILE</code> は、どのテストでも保存済みファイルを1つ再実行します。あるテストのケースを別のテストに渡すときや、CIのログにある失敗を手元で再現するときに使います。<code>go test</code> は各テストバイナリをパッケージのディレクトリで実行します。そのため、報告にある <code>testdata/pbt/...</code> のような相対パスを <code>-pbt.replay</code> に渡すと、そのディレクトリが基準になります。</p>
 <p><code>HealthStale</code> は、保存した取り出しのコメントが今の再実行の取り出しと異なるとき、デフォルトで警告します。生成器が変わると、同じ選択が別の入力になることがあります。警告にある保存時の文字列と今の文字列を比べ、元の値をまだ試す必要があるなら、その値を明示的にテストしてください。陳腐化したケースの再実行が通過しても、元の回帰が直ったことの証明にはなりません。</p>
 <p>比較は文字列として描画した値で行い、値の深い比較は行いません。切り詰めで変化が隠れることがあり、ポインターや独自の書式のように描画が安定しない取り出しは比較しません。再実行は保存したコメントを書き換えません。</p>
 <p><code>HealthStale</code> は、保存したケースの再実行を <code>Assume</code>、<code>Skip</code>、生成器のどれかが破棄したときにも警告します。pbtは破棄された再実行をテストとして数えず、実行は通過したままになります。ほとんどの場合、再実行はアサーションの前で止まります。次のプロパティは、以前のバージョンが失敗し、pbtがそのケース <code>n = 500</code> を保存したものです。<code>Assume</code> は、その後の変更で加わりました。</p>
@@ -535,8 +536,9 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <p>有限でない数は、JSONの報告と同じく文字列の <code>NaN</code>、<code>+Inf</code>、<code>-Inf</code> です。Tycheは、値が文字列の特徴量を値ごとの割合として描きます。そうした特徴量がプロパティに2つ以上あると、Tycheは代わりにそのうち2つを掛け合わせたモザイク図を1つ描きます。モザイク図では、特徴量を持たないケースが除かれます。そのため <code>Classify</code> は、ラベルを分類したケースには必ず <code>&quot;true&quot;</code> か <code>&quot;false&quot;</code> を書きます。こうすると、どちらの図にもラベルが付いたケースの割合が出ます。<code>Collect</code> は、PropErが <code>collect</code> について表示する統計と同じく、値ごとの割合をグラフにします。コンソールの統計とJSONの報告は、これまでどおり <code>Collect</code> の呼び出しと、成り立った <code>Classify</code> の呼び出しを文字列ごとにまとめて数えます。</p>
 <p>シードが1のとき、上のリストの3つのケースはどれも <code>n = 0</code> を取り出し、どの記録にも次の特徴量が入ります。<code>n</code> が奇数のケースでは、値が <code>&quot;false&quot;</code> になります。</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#1f2328">{</span><span style="color:#0550ae">&#34;label:even&#34;</span><span style="color:#1f2328">:</span><span style="color:#0a3069">&#34;true&#34;</span><span style="color:#1f2328">}</span>
-</span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>go <span style="color:#6639ba">test</span> -count<span style="color:#0550ae">=</span><span style="color:#0550ae">1</span> ./... -pbt.json<span style="color:#0550ae">=</span>runs.jsonl -pbt.observe<span style="color:#0550ae">=</span>observations
-</span></span></code></pre><p>ログの転送エージェントでこれらのファイルを読み、記録や集計した件数をログやメトリクスのバックエンドへ送れます。pbtはファイルを手元に書くだけで、ネットワークには送りません。観測記録はバッファーにためて実行の最後に書き出すので、異常終了するとバッファーの中の記録が失われることがあります。書き込みに失敗するとテストは失敗します。求められた出力を届けられなかったからです。</p>
+</span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>go <span style="color:#6639ba">test</span> -count<span style="color:#0550ae">=</span><span style="color:#0550ae">1</span> -pbt.json<span style="color:#0550ae">=</span>runs.jsonl -pbt.observe<span style="color:#0550ae">=</span>observations
+</span></span></code></pre><p>このコマンドの相対パスも、パッケージのディレクトリが基準になります。そのため、複数のパッケージを走らせると、プロパティを実行した各パッケージのディレクトリに <code>runs.jsonl</code> と <code>observations</code> ディレクトリができます。JSONの報告にはテストの名前が入りますが、パッケージの名前は入りません。複数のパッケージの報告を区別するには、<a href="12-agents#%E9%80%9A%E9%81%8E%E3%81%97%E3%81%9F%E3%81%BE%E3%81%BE%E3%81%AE%E5%A4%89%E6%9B%B4%E3%82%92%E7%A2%BA%E3%81%8B%E3%82%81%E3%82%8B">12章のループ</a>のように、パッケージごとに別のファイルを絶対パスで指定してください。</p>
+<p>ログの転送エージェントでこれらのファイルを読み、記録や集計した件数をログやメトリクスのバックエンドへ送れます。pbtはファイルを手元に書くだけで、ネットワークには送りません。観測記録はバッファーにためて実行の最後に書き出すので、異常終了するとバッファーの中の記録が失われることがあります。書き込みに失敗するとテストは失敗します。求められた出力を届けられなかったからです。</p>
 <h2 id="tycheで観測記録を見る">Tycheで観測記録を見る</h2>
 <p><a href="https://github.com/tyche-pbt/tyche-extension">Tyche</a> は、これらの記録を描くVS Codeの拡張機能です。ケースの結果、重複した入力、特徴量のグラフ、所要時間を表示します。Tycheは、設定の <code>tyche.observationGlobs</code> でファイルを探します。デフォルトの値は、HypothesisとQuickCheckのディレクトリである <code>**/.hypothesis/observed/*.jsonl</code> と <code>**/.quickcheck/observations/*.jsonl</code> だけです。ワークスペースの <code>.vscode/settings.json</code> に、<code>-pbt.observe</code> に渡すディレクトリのglobを足してください。この設定はデフォルトの値を置き換えます。ディレクトリの後ろの <code>**</code> は、サブテストのサブディレクトリにも一致します。</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#1f2328">{</span>
@@ -549,7 +551,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">縮小</a></span>
 <span><a href="05-stateful">ステートフルテスト</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.8.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.8.1 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

@@ -1,4 +1,4 @@
-# pbt user guide (v0.8.0)
+# pbt user guide (v0.8.1)
 
 > The user guide of pbt, a property-based testing library for Go, in one file. The index of the documentation is https://go.ymotongpoo.com/pbt/guide/llms.txt.
 
@@ -8,12 +8,12 @@
 
 pbt is a property-based testing library for Go. A property is a test that must hold for every input of some shape. pbt generates the inputs, shrinks a failing one to a small case, and saves that case so that the next `go test` run replays it. The feature set follows Erlang's [PropEr](https://proper-testing.github.io/): generators whose distribution you control, statistics to check that control, stateful and parallel command testing, state machines, targeted search, and existential properties.
 
-This guide describes pbt v0.8.0. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
+This guide describes pbt v0.8.1. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
 
 ## Install
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.8.0
+go get go.ymotongpoo.com/pbt@v0.8.1
 ```
 
 pbt needs Go 1.25 or later and has no dependencies outside the standard library. Import it as `go.ymotongpoo.com/pbt`.
@@ -732,6 +732,8 @@ var TestReverseTwice = pbt.MakeCheck(func(t *pbt.T) {
 
 `MakeCheck` wraps a property as a `func(*testing.T)`, which is convenient for a table of properties or for a subtest.
 
+`go test` passes a `-pbt.*` flag to every test binary that it starts. A test binary that does not link pbt, directly or through a dependency, rejects the flag with `flag provided but not defined`. `go test ./... -pbt.checks=1000` therefore fails when one test binary of the module does not link pbt, even when the packages that use pbt pass. Run the package in the current directory, or name the packages whose test binaries link pbt. Put the packages before the first `-pbt.*` flag, because `go test` treats a path after such a flag as an argument of the test binary. [Chapter 12](12-agents.md#review-a-change-that-still-passes) lists these packages with `go list` and runs them one by one.
+
 ## Time budgets
 
 `Budget(d)` or `-pbt.budget=d` limits the elapsed search time. The default, zero, leaves search unlimited by time. The clock starts after saved-case replay. pbt checks it before each new case, including discarded cases, targeted search steps and extended `CheckCoverage` runs.
@@ -928,7 +930,7 @@ When several causes share one assertion, call `t.Signature` with a stable name f
 
 Every report ends with a `reproduce:` line that carries the seed of the run. Passing that seed with `-pbt.seed` repeats the same sequence of cases, including the failing one, on the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
 
-The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text file with the size, the drawn values as comments, and the choices. Every later `Check` of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: `NoSave` keeps a run from writing, `NoReplay` skips the saved cases, and `ReplayFile` or `-pbt.replay=FILE` replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log.
+The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text file with the size, the drawn values as comments, and the choices. Every later `Check` of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: `NoSave` keeps a run from writing, `NoReplay` skips the saved cases, and `ReplayFile` or `-pbt.replay=FILE` replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log. `go test` runs each test binary in its package directory, so a relative replay path, such as the `testdata/pbt/...` path in a report, starts from that directory.
 
 `HealthStale` warns by default when saved draw comments differ from the current replay's draws. A changed generator can turn the same choices into another input. Compare the warning's saved and current text, then test the original value explicitly if it still matters. A passing stale replay does not establish that the original regression is fixed.
 
@@ -1035,8 +1037,10 @@ With seed 1, the three cases of the listing above all draw `n = 0`, and each rec
 ```
 
 ```sh
-go test -count=1 ./... -pbt.json=runs.jsonl -pbt.observe=observations
+go test -count=1 -pbt.json=runs.jsonl -pbt.observe=observations
 ```
+
+The relative paths of this command start from the package directory too. A run of several packages therefore writes a `runs.jsonl` and an `observations` directory in the directory of each package that runs a property. A JSON report names the test but not its package. To keep the reports of several packages apart, give each package its own file under an absolute path, as [the loop in chapter 12](12-agents.md#review-a-change-that-still-passes) does.
 
 A log shipper can tail these files and forward records or derived counts to a log or metrics backend. pbt writes files locally and does not send them over the network. Observations use buffering and flush at the end of a run; abrupt termination can lose buffered records. A write error fails the test, because the requested output was not delivered.
 
@@ -2026,24 +2030,26 @@ A test whose name ends in `Mutant` runs a property against a planted bug and is 
 
 ## Flags at a glance
 
+Each command tests the package in the current directory. See [Options and flags](04-properties.md#options-and-flags) for why `./...` fails with these flags when a test binary of the module does not link pbt.
+
 ```text
-go test ./... -pbt.checks=1000          # more cases
-go test ./... -pbt.seed=0x1c3           # repeat a run
-go test ./... -pbt.startsize=10 -pbt.maxsize=100
-go test ./... -pbt.shrinktime=2m
-go test ./... -pbt.checks=1000000 -pbt.budget=30s # time-limited search
-go test ./... -pbt.searchsteps=5000     # longer targeted searches
-go test ./... -pbt.failures=3           # collect up to three distinct failures
-go test ./... -pbt.causality=32         # continuations per sequential prefix
-go test ./... -pbt.warnhealth=duplicate # warn about repeated choices
-go test ./... -pbt.checkhealth=default  # fail on wasted or oversized input
-go test ./... -pbt.ignorehealth=slow    # hide the timing warning
-go test ./... -pbt.nosave               # keep testdata/pbt untouched
-go test ./... -pbt.replay=testdata/pbt/TestQueue/3f2a… -run TestQueue
-go test ./... -pbt.v                    # summaries and shrink steps
-go test ./... -pbt.json=runs.jsonl       # one JSON line per run
-go test ./... -pbt.observe=observations  # OpenPBTStats files for Tyche
-go test -cover -coverpkg=./... ./... -pbt.coverage # guide with live block coverage
+go test -pbt.checks=1000          # more cases
+go test -pbt.seed=0x1c3           # repeat a run
+go test -pbt.startsize=10 -pbt.maxsize=100
+go test -pbt.shrinktime=2m
+go test -pbt.checks=1000000 -pbt.budget=30s # time-limited search
+go test -pbt.searchsteps=5000     # longer targeted searches
+go test -pbt.failures=3           # collect up to three distinct failures
+go test -pbt.causality=32         # continuations per sequential prefix
+go test -pbt.warnhealth=duplicate # warn about repeated choices
+go test -pbt.checkhealth=default  # fail on wasted or oversized input
+go test -pbt.ignorehealth=slow    # hide the timing warning
+go test -pbt.nosave               # keep testdata/pbt untouched
+go test -run '^TestQueue$' -pbt.replay=testdata/pbt/TestQueue/3f2a…
+go test -pbt.v                    # summaries and shrink steps
+go test -pbt.json=runs.jsonl      # one JSON line per run
+go test -pbt.observe=observations # OpenPBTStats files for Tyche
+go test -cover -coverpkg=./... -pbt.coverage # guide with live block coverage
 ```
 
 ---

@@ -1,4 +1,4 @@
-# pbt 利用ガイド（v0.8.0）
+# pbt 利用ガイド（v0.8.1）
 
 > Goのプロパティベーステストライブラリpbtの利用ガイドを1つのファイルにまとめたものです。文書の索引は https://go.ymotongpoo.com/pbt/guide/llms.txt にあります。
 
@@ -12,7 +12,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 機能の範囲はErlangの[PropEr](https://proper-testing.github.io/)に合わせています。
 分布を利用者が制御できる生成器、その制御を確かめる統計、モデルに対するステートフルテストと並行テスト、状態機械、標的型探索、存在性のプロパティです。
 
-このガイドはpbt v0.8.0を対象にしています。
+このガイドはpbt v0.8.1を対象にしています。
 `go test` でテストを書いていることを前提にしています。
 関数ごとの説明は[パッケージドキュメント](https://pkg.go.dev/go.ymotongpoo.com/pbt)にあります。
 ここでは、部品どうしがどう組み合わさるか、どの場面でどれを使うかを説明します。
@@ -20,7 +20,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 ## インストール
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.8.0
+go get go.ymotongpoo.com/pbt@v0.8.1
 ```
 
 pbtはGo 1.25以降で動き、標準ライブラリ以外に依存しません。
@@ -952,6 +952,15 @@ var TestReverseTwice = pbt.MakeCheck(func(t *pbt.T) {
 `MakeCheck` はプロパティを `func(*testing.T)` に包みます。
 プロパティの表やサブテストに向いています。
 
+`go test` は、起動するすべてのテストバイナリに `-pbt.*` のフラグを渡します。
+テストバイナリは、直接または依存先を通じてpbtをリンクしていれば、このフラグを受け付けます。
+pbtをリンクしないテストバイナリは、`flag provided but not defined` というエラーで終了します。
+そのため、モジュールにpbtをリンクしないテストバイナリが1つでもあれば、pbtを使うパッケージのテストが通っても `go test ./... -pbt.checks=1000` は失敗します。
+カレントディレクトリのパッケージを走らせるか、テストバイナリがpbtをリンクするパッケージを指定してください。
+パッケージは最初の `-pbt.*` のフラグより前に書きます。
+`go test` は、このフラグより後ろのパスをテストバイナリの引数として扱うからです。
+[12章](12-agents.md#通過したままの変更を確かめる)では、`go list` でこうしたパッケージを列挙し、1つずつ走らせています。
+
 ## 時間予算
 
 `Budget(d)` か `-pbt.budget=d` は、探索に使える経過時間を制限します。
@@ -1215,6 +1224,8 @@ pbtを更新した後は、再帰的な型に `Make` を使うプロパティの
 `NoReplay` は保存済みケースを飛ばします。
 `ReplayFile` またはフラグ `-pbt.replay=FILE` は、どのテストでも保存済みファイルを1つ再実行します。
 あるテストのケースを別のテストに渡すときや、CIのログにある失敗を手元で再現するときに使います。
+`go test` は各テストバイナリをパッケージのディレクトリで実行します。
+そのため、報告にある `testdata/pbt/...` のような相対パスを `-pbt.replay` に渡すと、そのディレクトリが基準になります。
 
 `HealthStale` は、保存した取り出しのコメントが今の再実行の取り出しと異なるとき、デフォルトで警告します。
 生成器が変わると、同じ選択が別の入力になることがあります。
@@ -1391,8 +1402,13 @@ Tycheは、値が文字列の特徴量を値ごとの割合として描きます
 ```
 
 ```sh
-go test -count=1 ./... -pbt.json=runs.jsonl -pbt.observe=observations
+go test -count=1 -pbt.json=runs.jsonl -pbt.observe=observations
 ```
+
+このコマンドの相対パスも、パッケージのディレクトリが基準になります。
+そのため、複数のパッケージを走らせると、プロパティを実行した各パッケージのディレクトリに `runs.jsonl` と `observations` ディレクトリができます。
+JSONの報告にはテストの名前が入りますが、パッケージの名前は入りません。
+複数のパッケージの報告を区別するには、[12章のループ](12-agents.md#通過したままの変更を確かめる)のように、パッケージごとに別のファイルを絶対パスで指定してください。
 
 ログの転送エージェントでこれらのファイルを読み、記録や集計した件数をログやメトリクスのバックエンドへ送れます。
 pbtはファイルを手元に書くだけで、ネットワークには送りません。
@@ -2643,24 +2659,27 @@ pbtは列全体をモデルに対して生成してから実行するためで�
 
 ## フラグの一覧
 
+各コマンドはカレントディレクトリのパッケージをテストします。
+pbtをリンクしないテストバイナリがモジュールにあるとき、これらのフラグを付けた `go test ./...` が失敗する理由は、[オプションとフラグ](04-properties.md#オプションとフラグ)で説明しています。
+
 ```text
-go test ./... -pbt.checks=1000          # ケース数を増やす
-go test ./... -pbt.seed=0x1c3           # 実行を繰り返す
-go test ./... -pbt.startsize=10 -pbt.maxsize=100
-go test ./... -pbt.shrinktime=2m
-go test ./... -pbt.checks=1000000 -pbt.budget=30s # 時間で区切った探索
-go test ./... -pbt.searchsteps=5000     # 標的型探索を長くする
-go test ./... -pbt.failures=3           # 種類の異なる失敗を3件まで集める
-go test ./... -pbt.causality=32         # 逐次の接頭辞ごとの継続の数
-go test ./... -pbt.warnhealth=duplicate # 選択の重複を警告する
-go test ./... -pbt.checkhealth=default  # 無駄な入力や大きすぎる入力で失敗にする
-go test ./... -pbt.ignorehealth=slow    # 時間の警告を隠す
-go test ./... -pbt.nosave               # testdata/pbt に書き込まない
-go test ./... -pbt.replay=testdata/pbt/TestQueue/3f2a… -run TestQueue
-go test ./... -pbt.v                    # 要約と縮小のステップを表示する
-go test ./... -pbt.json=runs.jsonl       # 実行ごとに1行のJSON
-go test ./... -pbt.observe=observations  # Tycheが読むOpenPBTStatsのファイル
-go test -cover -coverpkg=./... ./... -pbt.coverage # 実行中のブロック単位のカバレッジで導く
+go test -pbt.checks=1000          # ケース数を増やす
+go test -pbt.seed=0x1c3           # 実行を繰り返す
+go test -pbt.startsize=10 -pbt.maxsize=100
+go test -pbt.shrinktime=2m
+go test -pbt.checks=1000000 -pbt.budget=30s # 時間で区切った探索
+go test -pbt.searchsteps=5000     # 標的型探索を長くする
+go test -pbt.failures=3           # 種類の異なる失敗を3件まで集める
+go test -pbt.causality=32         # 逐次の接頭辞ごとの継続の数
+go test -pbt.warnhealth=duplicate # 選択の重複を警告する
+go test -pbt.checkhealth=default  # 無駄な入力や大きすぎる入力で失敗にする
+go test -pbt.ignorehealth=slow    # 時間の警告を隠す
+go test -pbt.nosave               # testdata/pbt に書き込まない
+go test -run '^TestQueue$' -pbt.replay=testdata/pbt/TestQueue/3f2a…
+go test -pbt.v                    # 要約と縮小のステップを表示する
+go test -pbt.json=runs.jsonl      # 実行ごとに1行のJSON
+go test -pbt.observe=observations # Tycheが読むOpenPBTStatsのファイル
+go test -cover -coverpkg=./... -pbt.coverage # 実行中のブロック単位のカバレッジで導く
 ```
 
 ---
