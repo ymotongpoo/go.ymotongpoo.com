@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.6.0</div>
+<div class="version">pbt v0.7.0</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -423,6 +423,43 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </tbody>
 </table>
 <p><code>status</code> is <code>passed</code>, <code>failed</code>, <code>gave_up</code>, <code>no_witness</code> or <code>error</code>. Draw values are rendered strings and follow <code>ReportLimit</code> and <code>ReportDepth</code>. Non-finite numbers use the strings <code>NaN</code>, <code>+Inf</code> and <code>-Inf</code>. Strings are not HTML-escaped, so <code>&lt;nil&gt;</code> and <code>&amp;T{...}</code> appear as the text report prints them.</p>
+<p>Each draw has <code>label</code>, <code>generator</code>, <code>value</code>, <code>depth</code>, <code>go</code> and <code>go_reason</code>. <code>value</code> is the rendered text of the value at the end of the case and follows <code>ReportLimit</code> and <code>ReportDepth</code>. <code>go</code> is a Go expression of the value as <code>Draw</code> returned it, before the property could change a slice or map in place, and it is never cut. A top-level scalar carries a conversion when an untyped constant would declare another type, as in <code>int8(-3)</code>; <code>int</code>, <code>bool</code>, <code>string</code> and <code>float64</code> values stay bare. <code>go</code> covers <code>bool</code>, <code>string</code>, the integer and float types, and unnamed slices, arrays and maps of them, such as <code>[]int</code>, <code>[3]uint8</code> and <code>map[string][]float64</code>. Go cannot tell <code>rune</code> from <code>int32</code> or <code>byte</code> from <code>uint8</code>, so those appear as <code>int32(48)</code> and <code>[]uint8{104, 105}</code>.</p>
+<p><code>go</code> is null when pbt cannot write the value, and <code>go_reason</code> says why. It is empty when <code>go</code> is set.</p>
+<table>
+<thead>
+<tr>
+<th><code>go_reason</code></th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nested_draw</code></td>
+<td>a labeled draw inside a generator (<code>depth</code> above 0)</td>
+</tr>
+<tr>
+<td><code>unfinished_draw</code></td>
+<td>the case failed or was discarded inside the generator</td>
+</tr>
+<tr>
+<td><code>unsupported_type</code></td>
+<td>a named type such as <code>type Celsius int8</code>, a struct, a pointer, an interface or a complex number, also as an element</td>
+</tr>
+<tr>
+<td><code>non_finite_float</code></td>
+<td><code>NaN</code>, <code>+Inf</code> or <code>-Inf</code>, which would need package <code>math</code></td>
+</tr>
+<tr>
+<td><code>negative_zero</code></td>
+<td><code>-0.0</code>, which has no literal</td>
+</tr>
+<tr>
+<td><code>too_long</code></td>
+<td>an expression longer than 65,536 bytes</td>
+</tr>
+</tbody>
+</table>
+<p>pbt writes <code>go</code> only in runs that write a JSON report, and the saved files under <code>testdata/pbt</code> keep their format. The field describes the invocation that wrote the report. A later replay reports the value that the current generators make from the saved choices, which can differ from the original even when <code>stale</code> is <code>false</code>. Pass <code>-pbt.json</code> when a case first fails to keep its original input.</p>
 <p><code>witness</code> appears only when <code>CheckExists</code> succeeds. Each case's <code>messages</code> and <code>logs</code> hold the report's error and log lines in order, including output from <code>OnFail</code>. The callbacks run once per reported case, before pbt builds its JSON. The <code>panic</code> field is null or holds the rendered <code>value</code> and stack <code>frames</code> from the text report.</p>
 <p><code>stateful</code> is null or describes the first stateful failure. Its <code>mode</code> is <code>sequential</code> or <code>parallel</code>. Its <code>failure</code> is <code>precondition</code>, <code>postcondition</code>, <code>panic</code> or <code>no_interleaving</code>. It gives the <code>branch</code> and <code>step</code> (numbered from 1, or 0 when inapplicable), the <code>command</code> in call form, the <code>error</code>, and the logged <code>model_state</code> or null. The <code>history</code> holds sequential calls or the parallel prefix. The <code>branches</code> hold one history per branch that ran. Each history entry has <code>step</code>, <code>var</code>, <code>call</code>, <code>result</code> and <code>panic</code>. A panic leaves <code>result</code> empty and puts the rendered value in <code>panic</code>. Otherwise <code>panic</code> is null. In <code>stateful</code>, <code>ReportLimit</code> applies to results, panic values, errors and model states.</p>
 <p><code>saved_cases</code> lists an explicit replay first (<code>source: &quot;replay&quot;</code>), then files in the testdata directory in filename order (<code>source: &quot;testdata&quot;</code>). A path appears once, even when an explicit replay also occurs in that directory. <code>NoReplay</code> omits the directory. <code>CheckExists</code> emits an empty array. A case's <code>status</code> is <code>fails</code>, <code>passes</code>, <code>discarded</code> (by the property or generator), <code>invalid</code> (could not read or decode the file) or <code>not_replayed</code> (listed after reaching the failure limit). Only <code>fails</code> supplies a failure <code>identity</code>, and only <code>invalid</code> supplies an <code>error</code>. The strings are empty for other statuses. <code>stale</code> means the replay differs from the saved draw comments under the <code>HealthStale</code> comparison, even if that check is disabled. For each passing automatic replay, <code>Verbose</code> or <code>-pbt.v</code> logs <code>[pbt] saved counterexample &lt;path&gt; passes; go test replays it until the file is deleted</code>.</p>
@@ -499,7 +536,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">Shrinking</a></span>
 <span><a href="05-stateful">Stateful testing</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.6.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.7.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.6.0</div>
+<div class="version">pbt v0.7.0</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -423,6 +423,43 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </tbody>
 </table>
 <p><code>status</code> は <code>passed</code>、<code>failed</code>、<code>gave_up</code>、<code>no_witness</code>、<code>error</code> のどれかです。取り出しの値は描画した文字列で、<code>ReportLimit</code> と <code>ReportDepth</code> に従います。有限でない数は、文字列の <code>NaN</code>、<code>+Inf</code>、<code>-Inf</code> で表します。文字列はHTML向けにエスケープしないので、<code>&lt;nil&gt;</code> や <code>&amp;T{...}</code> はテキストの報告と同じ形で現れます。</p>
+<p>取り出しはそれぞれ <code>label</code>、<code>generator</code>、<code>value</code>、<code>depth</code>、<code>go</code>、<code>go_reason</code> を持ちます。<code>value</code> はケースの終わりの値を描画した文字列で、<code>ReportLimit</code> と <code>ReportDepth</code> に従います。<code>go</code> は、<code>Draw</code> が返した時点の値を表すGoの式です。プロパティがスライスやマップをその場で書き換えても、書き換える前の値が残り、途中で切り詰めることもありません。トップレベルのスカラーには、型のない定数のままでは別の型で宣言されてしまう場合に、<code>int8(-3)</code> のような変換が付きます。<code>int</code>、<code>bool</code>、<code>string</code>、<code>float64</code> の値には変換が付きません。<code>go</code> が扱うのは <code>bool</code>、<code>string</code>、整数と浮動小数点数の型、それらを要素とする名前のないスライス、配列、マップ（<code>[]int</code>、<code>[3]uint8</code>、<code>map[string][]float64</code> など）です。Goでは <code>rune</code> と <code>int32</code>、<code>byte</code> と <code>uint8</code> を区別できないので、これらは <code>int32(48)</code> や <code>[]uint8{104, 105}</code> の形で現れます。</p>
+<p>pbtが値を式にできないとき、<code>go</code> は <code>null</code> になり、<code>go_reason</code> に理由が入ります。<code>go</code> があるときの <code>go_reason</code> は空文字列です。</p>
+<table>
+<thead>
+<tr>
+<th><code>go_reason</code></th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nested_draw</code></td>
+<td>ジェネレーターの中のラベル付きの取り出し（<code>depth</code> が1以上）</td>
+</tr>
+<tr>
+<td><code>unfinished_draw</code></td>
+<td>ジェネレーターの中でケースが失敗したか破棄された</td>
+</tr>
+<tr>
+<td><code>unsupported_type</code></td>
+<td><code>type Celsius int8</code> のような名前付きの型、構造体、ポインター、インターフェース、複素数（要素の型も含む）</td>
+</tr>
+<tr>
+<td><code>non_finite_float</code></td>
+<td>パッケージ <code>math</code> が必要になる <code>NaN</code>、<code>+Inf</code>、<code>-Inf</code></td>
+</tr>
+<tr>
+<td><code>negative_zero</code></td>
+<td>リテラルで書けない <code>-0.0</code></td>
+</tr>
+<tr>
+<td><code>too_long</code></td>
+<td>65,536バイトを超える式</td>
+</tr>
+</tbody>
+</table>
+<p>pbtが <code>go</code> を書くのはJSONの報告を出力する実行だけで、<code>testdata/pbt</code> に保存するファイルの形式は変わりません。このフィールドは、報告を書いたその実行で取り出した値を表します。後から再実行したときの報告には、今のジェネレーターが保存された選択から作った値が入るので、<code>stale</code> が <code>false</code> でも元の値と異なることがあります。元の入力を残すには、ケースが最初に失敗したときに <code>-pbt.json</code> を付けて実行してください。</p>
 <p><code>witness</code> は <code>CheckExists</code> が成功したときだけ現れます。ケースの <code>messages</code> と <code>logs</code> には、<code>OnFail</code> の出力も含めて、報告のエラーとログの行がそれぞれ順に入ります。pbtは報告するケースごとにコールバックを1回、JSONを組み立てる前に実行します。<code>panic</code> は <code>null</code> か、テキストの報告に載る値の文字列 <code>value</code> とスタックフレーム <code>frames</code> を持ちます。</p>
 <p><code>stateful</code> は <code>null</code> か、最初のステートフルな失敗を記録したオブジェクトです。<code>mode</code> は <code>sequential</code> か <code>parallel</code> です。<code>failure</code> は <code>precondition</code>、<code>postcondition</code>、<code>panic</code>、<code>no_interleaving</code> のどれかです。<code>branch</code> と <code>step</code> の番号は1から始まり、該当しない場合は0です。<code>command</code> は呼び出しの形で、<code>error</code> はエラー、<code>model_state</code> はログに載るモデル状態か <code>null</code> です。<code>history</code> は逐次実行の呼び出しか並行実行の前段を、<code>branches</code> は実行した枝ごとの履歴を持ちます。履歴の各要素には <code>step</code>、<code>var</code>、<code>call</code>、<code>result</code>、<code>panic</code> が入ります。パニックした呼び出しでは <code>result</code> が空になり、<code>panic</code> に値の文字列が入ります。それ以外では <code>panic</code> は <code>null</code> です。<code>stateful</code> の結果、パニックの値、エラー、モデル状態には <code>ReportLimit</code> が適用されます。</p>
 <p><code>saved_cases</code> には、明示的に指定した再実行（<code>source: &quot;replay&quot;</code>）が先に入り、続いてテストデータのディレクトリのファイル（<code>source: &quot;testdata&quot;</code>）がファイル名順に入ります。明示的に指定したファイルが同じディレクトリにあっても、1つのパスは1度だけ載ります。<code>NoReplay</code> はディレクトリを対象から外し、<code>CheckExists</code> は空の配列を出力します。ケースの <code>status</code> は <code>fails</code>（失敗）、<code>passes</code>（通過）、<code>discarded</code>（プロパティか生成器が破棄）、<code>invalid</code>（読み取りか復号に失敗）、<code>not_replayed</code>（失敗数の上限に達した後に列挙）のどれかです。<code>fails</code> の場合だけ <code>identity</code> に失敗の識別子が入り、<code>invalid</code> の場合だけ <code>error</code> にエラーが入ります。それぞれ、ほかの状態では空文字列です。<code>stale</code> は、再実行の取り出しが保存済みのコメントと <code>HealthStale</code> の比較で食い違うことを示し、ヘルスチェックが無効でも設定されます。自動で再実行したケースが通過すると、<code>Verbose</code> または <code>-pbt.v</code> は <code>[pbt] saved counterexample &lt;path&gt; passes; go test replays it until the file is deleted</code> と1行出力します。</p>
@@ -499,7 +536,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">縮小</a></span>
 <span><a href="05-stateful">ステートフルテスト</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.6.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.7.0 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>
