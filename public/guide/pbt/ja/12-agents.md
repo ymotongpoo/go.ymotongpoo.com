@@ -155,7 +155,114 @@ Go、pbt、プロジェクトのバージョンを記録しておきます。
 修正の確認には、元の入力を取り出して明示的にテストしてください。
 
 欠陥を調べやすくなるなら、最小の入力を通常の回帰テストに書き足します。
-そのテストが、変更していないコードで失敗することを確かめてください。
+プロパティのアサーションは、`pbt.TB` を受け取るヘルパーに移してください。
+`*pbt.T` と `*testing.T` はどちらもこのインターフェースを満たすので、プロパティと、入力をリテラルで持つテストが同じオラクルを呼べます。
+
+```go
+func reverseInts(xs []int) []int {
+	ys := slices.Clone(xs)
+	slices.Reverse(ys)
+	return ys
+}
+
+// checkReverseTwice is the oracle. The property and the regression test
+// both call it, so they fail with the same message.
+func checkReverseTwice(t pbt.TB, reverse func([]int) []int, xs []int) {
+	t.Helper()
+	got := reverse(reverse(xs))
+	if len(got) != len(xs) {
+		t.Errorf("reverse(reverse(%v)) has %d elements", xs, len(got))
+		return // pbt.TB has no Fatalf
+	}
+	for i := range xs {
+		if got[i] != xs[i] {
+			t.Errorf("reverse(reverse(%v)) = %v", xs, got)
+			return
+		}
+	}
+}
+
+func reverseTwiceProperty(reverse func([]int) []int) pbt.Property {
+	return func(t *pbt.T) {
+		checkReverseTwice(t, reverse, pbt.SliceOf(pbt.Int()).Draw(t, "xs"))
+	}
+}
+
+func TestReverseInvolution(t *testing.T) {
+	pbt.Check(t, reverseTwiceProperty(reverseInts))
+}
+
+func TestReverseInvolutionRegression(t *testing.T) {
+	checkReverseTwice(t, reverseInts, []int{1})
+}
+```
+
+リテラルは失敗の報告から写します。
+報告は取り出した値を `%#v` で表示するので、組み込みの型ならGoのリテラルになります。
+`xs (SliceOf(Int())) = []int{1}` という行からは `[]int{1}` が得られます。
+それ以外の値は自分で確かめてください。
+サイズ付きの整数や名前付きのスカラー型は型のない数として表示され、名前付きの構造体にはパッケージ名が付きます。
+報告の上限より長い値は切り詰められるので、`ReportLimit` で上限を上げてください。
+回帰テストが、変更していないコードで失敗することを確かめます。
+テストスイートでは、[プロパティが失敗することを確かめる](#プロパティが失敗することを確かめる)のレコーダーを使ってこの確認を残します。
+ループが1つずれたreverseに対してプロパティと回帰テストを実行し、両方が同じメッセージを報告することを検査します。
+
+```go
+// offByOneReverse never writes ys[0], so it loses the last element of xs.
+func offByOneReverse(xs []int) []int {
+	ys := make([]int, len(xs))
+	for i := 1; i < len(xs); i++ {
+		ys[i] = xs[len(xs)-1-i]
+	}
+	return ys
+}
+
+func TestReverseOracleCatchesOffByOne(t *testing.T) {
+	prop := &mutantRecorder{name: t.Name()}
+	pbt.Check(prop, reverseTwiceProperty(offByOneReverse),
+		pbt.Seed(1), pbt.NoSave(), pbt.NoReplay())
+
+	reg := &mutantRecorder{name: t.Name()}
+	checkReverseTwice(reg, offByOneReverse, []int{1})
+
+	want := "reverse(reverse([1])) = [0]"
+	if len(reg.errs) != 1 || reg.errs[0] != want {
+		t.Fatalf("regression test: expected %q, got %q", want, reg.errs)
+	}
+	if len(prop.errs) != 1 || !strings.Contains(prop.errs[0], want) {
+		t.Fatalf("property: expected %q, got %q", want, prop.errs)
+	}
+}
+```
+
+`pbt.TB` には、レコーダーを小さく保てるように `Helper`、`Name`、`Logf`、`Errorf` だけが含まれます。
+これを受け取るヘルパーは、`t.Errorf` で失敗を報告してから `return` します。
+`return` で抜けるのはヘルパーだけで、プロパティやテストは呼び出しの後も続きます。
+ヘルパーの呼び出しを最後の文にするか、呼び出し側が確かめる `bool` を返してください。
+ヘルパーに `Fatalf` や `Cleanup` が必要なら、代わりに小さなインターフェースを宣言します。
+そのヘルパーに使うレコーダーも、追加したメソッドを実装する必要があります。
+
+```go
+// fatalTB is what a shared helper needs when it stops the test or
+// registers a cleanup. *testing.T and *pbt.T both satisfy it.
+type fatalTB interface {
+	pbt.TB
+	Fatalf(format string, args ...any)
+	Cleanup(func())
+}
+```
+
+この形が使えるのは、オラクルが取り出した入力だけに依存する場合です。
+システムが返したIDの1つを取り出すプロパティや、ステートフルなテストのように、後の取り出しがテスト対象のシステムの状態に依存するプロパティには向きません。
+そうした失敗は保存したケースのまま残して再実行し、失敗した筋書きの回帰テストは手で書いてください。
+
+`saved_cases[].stale` が `false` でも、リテラルのテストは残してください。
+`HealthStale` は、保存したファイルにある取り出しのコメントと、再実行での取り出しを比べます。
+pbtは各コメントを2,000バイトで切り詰め、この検査は表示が安定しない取り出しを飛ばします。
+ポインター、関数、チャネル、独自のフォーマッター、NaNのマップのキー、100段以上入れ子になったコンテナーが該当します。
+生成器が変わった後は、違いが切り詰めた先や飛ばした取り出しにあると、`stale` が `false` のまま、再実行が別の入力を試すことがあります。
+リテラルは生成器に依存しないので、元の入力を試し続けます。
+
 逐次のステートフルテストの失敗では、[Causality](05-stateful.md#失敗を招いた手を探す)が、失敗を起こりやすくした手前のコマンドを示唆します。
 標本から得た割合は調査の手がかりであって、それだけで原因を確定するものではありません。
 
@@ -194,3 +301,174 @@ Go、pbt、プロジェクトのバージョンを記録しておきます。
 規則の出典が型や規格なら、その出典を示します。
 走らせたケースの数、失敗したプロパティ、切り分けの判定、試していない範囲も報告します。
 ほかの人が結果を確かめられるように、再現手順を報告と一緒に残してください。
+
+## 通過したままの変更を確かめる
+
+すべてのテストが通過したまま、試す範囲だけが狭まる変更があります。
+保存したケースを削除する変更や、生成器を狭めて一部の入力が現れなくなる変更です。
+こうした変更の一部は、pbtのレポートと `testdata/pbt` 以下のファイルに現れます。
+確認は別のジョブで行い、ランダムなシードで走らせる普段の実行も続けてください。
+
+この確認では、オラクルが弱くなったことは分かりません。
+アサーションを削除したり弱めたりしても、レポートは変わりません。
+オラクルは、[プロパティが失敗することを確かめる](#プロパティが失敗することを確かめる)のように変異体で確かめます。
+ラベル、クラス、`Cover` のどれも表していない入力の変化も、この確認では分かりません。
+プロパティが到達しなければならない割合は、`Cover` と `CheckCoverage` で確かめます。
+
+コマンドはモジュールのルートで実行します。
+`BASE` は変更のマージ先のブランチで、コマンドは `BASE` と `HEAD` のマージベースを起点にします。
+まず、変更が削除または改名した保存ケースを一覧にします。
+この手順ではテストを走らせません。
+`:(glob)` を付けると、`**` がルートのパッケージの `testdata/pbt` にも一致します。
+
+```sh
+base=$(git merge-base BASE HEAD)
+git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/**'
+```
+
+次に、テストバイナリがpbtをリンクするパッケージを1つずつ走らせ、パッケージごとにレポートを書きます。
+pbtをリンクしないテストバイナリは `-pbt.*` のフラグを受け付けないので、ほかのテストがあるモジュールでは、これらのフラグを付けた `go test ./...` が失敗します。
+`go test` は各テストバイナリをパッケージのディレクトリで実行するので、`-pbt.json` には絶対パスを渡します。
+
+```sh
+pbt_packages() {
+  go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./... |
+    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }'
+}
+run_reports() { # usage: run_reports DIR
+  mkdir -p "$1"
+  for pkg in $(pbt_packages); do
+    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl"
+  done
+}
+reports=$(mktemp -d)
+run_reports "$reports/head"
+```
+
+入力を試さなくなった保存ケースを一覧にします。
+`discarded` のケースは `Assume`、`Skip` または生成器に破棄されたもので、pbtはこれを警告しません。
+`stale` のケースは、保存したコメントと異なる値を取り出して再実行されています。
+`invalid` のファイルは、読めなかったか復号できなかったものです。
+
+```sh
+jq -r '.test as $t | .saved_cases[]
+  | select(.stale or (.status != "passes" and .status != "fails"))
+  | "\($t): \(.path): \(.status)\(if .stale then ", stale" else "" end)\(if .error != "" then ": " + .error else "" end)"' \
+  "$reports"/head/*.jsonl
+```
+
+続いて、どのレポートにも現れない `testdata/pbt` 以下のファイルを一覧にします。
+改名や削除をしたテストはディレクトリを残し、その中のファイルはどの実行でも再実行されません。
+`saved_cases` のパスはパッケージのディレクトリからの相対パスなので、パッケージごとに突き合わせます。
+走らなかったテストや、`NoReplay` か `TestdataDir` を使うテストのファイルも、この一覧に入ります。
+
+```sh
+for pkg in $(pbt_packages); do
+  dir=$(go list -f '{{.Dir}}' "$pkg")
+  [ -d "$dir/testdata/pbt" ] || continue
+  (cd "$dir" && find testdata/pbt -type f | sort) > "$reports/files"
+  jq -r '.saved_cases[].path' "$reports/head/$(echo "$pkg" | tr / _).jsonl" | sort -u > "$reports/listed"
+  comm -23 "$reports/files" "$reports/listed" | sed "s|^|$pkg: not replayed: |"
+done
+```
+
+ここまでの3つの手順は、シードに依存しません。
+最後の手順では、マージベースのレポートと変更後のレポートを比べます。
+次のプログラムを `pbt-compare.jq` としてモジュールのルートに保存してください。
+
+```jq
+def by_test: group_by(.test) | map({key: .[0].test, value: .}) | from_entries;
+def compare($t; $x; $y):
+  (($x.saved_cases[] | select(.status == "passes") | .path) as $p
+    | ($y.saved_cases | map(select(.path == $p)) | first) as $now
+    | if $now == null then "\($t): saved case \($p) is no longer replayed"
+      elif $now.status != "passes" then "\($t): saved case \($p) now \($now.status)"
+      else empty end),
+  (if $x.status != "passed" or $y.status != "passed" then
+     if $x.status != $y.status then "\($t): status \($x.status) -> \($y.status)" else empty end
+   else
+     [if $x.seed != $y.seed then "seed \($x.seed) -> \($y.seed)" else empty end,
+      if $x.statistics.cases != $y.statistics.cases
+      then "cases \($x.statistics.cases) -> \($y.statistics.cases)" else empty end,
+      if $x.budget_exhausted or $y.budget_exhausted then "budget exhausted" else empty end,
+      if ($x.objectives + $y.objectives | length) > 0 then "targeted search" else empty end] as $why
+     | if $why != [] then "\($t): statistics not compared (\($why | join(", ")))"
+       else
+         ($x.statistics.labels | to_entries[] | select($y.statistics.labels[.key] == null)
+           | "\($t): label \(.key | @json) not seen (base: \(.value))"),
+         ($x.statistics.classes | to_entries[] | select($y.statistics.classes[.key] == null)
+           | "\($t): class \(.key | @json) not seen (base: \(.value))"),
+         (select($x.discards == 0 and $y.discards > 0) | "\($t): \($y.discards) discards (base: 0)"),
+         ($y.statistics.covers | to_entries[]
+           | select(.value.verdict == "unmet" and $x.statistics.covers[.key].verdict != "unmet")
+           | "\($t): Cover \(.key | @json) unmet with \(.value.hits) hits (base: \($x.statistics.covers[.key].verdict // "absent"))"),
+         (($y.health | map(.kind)) - ($x.health | map(.kind)) - ["HealthSlow"] | unique[]
+           | "\($t): new \(.) note")
+       end
+   end);
+($base | by_test) as $b | ($head | by_test) as $h
+| $b | keys[] as $t
+| ($b[$t] | length) as $n
+| if $h[$t] == null then "\($t): not run in head"
+  elif ($h[$t] | length) != $n then "\($t): \($n) reports in base, \($h[$t] | length) in head; not compared"
+  else range($n) as $i
+    | compare(if $n > 1 then "\($t)#\($i + 1)" else $t end; $b[$t][$i]; $h[$t][$i])
+  end
+```
+
+続いて、マージベースを切り離したworktreeで同じシードとフラグで走らせ、パッケージごとにレポートを比べます。
+
+```sh
+prefix=$(git rev-parse --show-prefix)
+git worktree add --detach "$reports/base-tree" "$base"
+(cd "$reports/base-tree/$prefix" && run_reports "$reports/base")
+git worktree remove --force "$reports/base-tree"
+for f in "$reports"/base/*.jsonl; do
+  head="$reports/head/$(basename "$f")"
+  if [ -f "$head" ]; then
+    jq -n -r --slurpfile base "$f" --slurpfile head "$head" -f pbt-compare.jq
+  else
+    echo "$(basename "$f" .jsonl): no report in head"
+  fi
+done
+```
+
+このプログラムは、レポートをテストの名前で対応させます。
+複数の `Check` が同じ名前を共有している場合は、順番に対応させて `TestQueue#2` のように番号を付けます。
+起点と変更後でその数が違う場合は比べません。
+保存ケースが再実行されなくなったことや、通過しなくなったことは、どのシードでも成り立つ事実です。
+それ以外の行は、2つのレポートがどちらも通過し、シードとケースの数が同じで、`Budget` で打ち切られず、標的型探索でもない場合にだけ出ます。
+条件を満たさない場合は、どれが違うかを表示します。
+意図的に入れたバグを走らせるテストのように、両方の実行で失敗するレポートは比べません。
+
+それ以外の行は判定ではなく、観察として扱ってください。
+どの行も、振る舞いが変わっていないのに現れることがあります。
+新しい取り出しや `Filter` のように、1つのケースが使う乱数の数を変える編集をすると、2つの実行のケースの対応がずれます。
+`OneOf` の選択肢の並べ替えのように分布を変えない編集でも、同じ選択から生まれる値は変わります。
+観察は1つずつ差分と照らし合わせてください。
+このプログラムはカウントの増減を報告しません。
+100ケースの実行を2回比べても、本当の減少と偶然の揺れを区別できないからです。
+重要な割合には `Cover` と `CheckCoverage` を使ってください。
+`Cover` の削除も報告しません。
+一部のケースだけが到達する `Cover` は、どのケースも到達しなかった実行ではレポートから消えるからです。
+`Cover` の削除は、テストの差分で確かめてください。
+`CoverageGuided` を使うプロパティと、並列実行の結果から求めるラベルは、同じシードでも結果が変わるので対象から外します。
+
+次の例の変更では、`TestOld` を改名し、`TestGone` の保存ケースを削除し、保存した入力が `n = 900` の `TestHalf` に `t.Assume(n < 500)` を加え、`TestSum` の生成器を `IntRange(-100, 100)` から `IntRange(0, 100)` に変えています。
+4つの手順の出力は次のとおりです。
+ファイル名とカウントは、モジュールとシードによって変わります。
+
+```text
+D	sub/testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077
+TestHalf: testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89: discarded
+example.com/demo: not replayed: testdata/pbt/TestOld/5482aeba1b9f728171bfffca4c14fdd7
+TestOld: not run in head
+TestSum: label "negative" not seen (base: 84)
+TestGone: saved case testdata/pbt/TestGone/4b0c8b18a092bd302b33376d232f9077 is no longer replayed
+TestHalf: saved case testdata/pbt/TestHalf/d9f939e9005cceef131e3ca853332d89 now discarded
+TestHalf: 7 discards (base: 0)
+```
+
+ラベル `negative` が消えたのは、生成器が負の数を作らなくなったからです。
+差分を見ればそれが確かめられます。
+狭まった入力でもまだ契約を試せているかを検討してください。
