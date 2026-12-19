@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -375,15 +375,16 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;0&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;0&#34;) accepted 0
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestPort&#39; -pbt.seed=0x1 -pbt.failures=2
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestPort$&#39; -pbt.seed=0x1 -pbt.failures=2
 </span></span><span style="display:flex;"><span>[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;7000&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;7000&#34;) rejected a valid port
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestPort&#39; -pbt.seed=0x1 -pbt.failures=2
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestPort$&#39; -pbt.seed=0x1 -pbt.failures=2
 </span></span></code></pre><p>デフォルトでは、失敗した行が違うか、パニックの型か発生位置が違うとき、2つの失敗は異なるものとみなされます。この区別は、3章で縮小を1つのバグにとどめていたものと同じです。縮小器が途中で新しい仕方の失敗に出会えば、それも <code>n</code> 件のうちの1件になります。どの失敗にも、<code>ShrinkTime</code> の時間がそれぞれ丸ごと割り当てられます。2つ目の最小値7000は局所的な最小です。本当の境界は6554ですが、そこへ至るには後ろの桁をより大きな数字にする必要があり、縮小器はそれを試しません。保存した失敗はまとめて再実行され、保存済みのケースが再実行で失敗したときは、それ以上の失敗を探しません。<code>CheckExists</code> はこのオプションを無視します。</p>
 <p>いくつかの原因が1つのアサーションを共有するときは、原因ごとに安定した名前を <code>t.Signature</code> に渡してください。すべての失敗が同じ行に届いても、<code>MaxFailures</code> は名前ごとに分けて集めます。<a href="03-shrinking#%E5%A4%B1%E6%95%97%E3%81%AF%E5%90%8C%E3%81%98%E3%82%82%E3%81%AE%E3%81%AB%E4%BF%9D%E3%81%9F%E3%82%8C%E3%82%8B">3章の名前付きのポートの例</a>は、パーサーが受け付けてしまう不正なポートと、拒んでしまう正しいポートを分けています。</p>
 <h2 id="シード保存したケース再実行">シード、保存したケース、再実行</h2>
-<p>すべての報告は、実行のシードを含む <code>reproduce:</code> の行で終わります。そのシードを <code>-pbt.seed</code> に渡すと、プロパティのコードとpbtのバージョンが同じであれば、失敗したケースを含む同じケースの列が繰り返されます。pbtを更新すると、同じシードから生成されるケースが変わることがあります。v0.3.2では整数生成の修正により、一部のシードで生成結果が変わります。v0.4.0では、一部の再帰的な型について <code>Make</code> が生成する値が変わり、縮小器が別の、より小さなケースに到達することがあります。保存済みのケースは、その選択の列を、インストールされているバージョンの生成器に通して再生します。pbtを更新した後は、再帰的な型に <code>Make</code> を使うプロパティの保存済みケースが、別の値を作ることがあります。</p>
+<p>探索で失敗が見つかると、<code>reproduce:</code> の行に、同じシードでテストを再実行するコマンドが表示されます。<code>-pbt.checks</code>、<code>-pbt.startsize</code>、<code>-pbt.maxsize</code>、<code>-pbt.searchsteps</code> は、コマンドラインでデフォルトと異なる値を指定し、テストがその値を使った場合に、コマンドにも入ります。これらの値が、探索がどのケースまで到達するかを決めるからです。テストコードのオプションは、再実行でもそのまま適用されます。カバレッジ誘導探索はプロセス全体のカバレッジに依存するので、保存したケースを再実行してください。</p>
+<p>このコマンドは、元の実行と同じバージョンのプロパティのコードとpbtで実行してください。pbtを更新すると、同じシードから生成されるケースが変わることがあります。v0.3.2では整数生成の修正により、一部のシードで生成結果が変わります。v0.4.0では、一部の再帰的な型について <code>Make</code> が生成する値が変わり、縮小器が別の、より小さなケースに到達することがあります。保存済みのケースは、その選択の列を、インストールされているバージョンの生成器に通して再生します。pbtを更新した後は、再帰的な型に <code>Make</code> を使うプロパティの保存済みケースが、別の値を作ることがあります。</p>
 <p>失敗したケースは <code>testdata/pbt/&lt;テスト名&gt;/&lt;ハッシュ&gt;</code> にもテキストファイルとして保存されます。サイズ、コメントとして取り出した値、そして選択の列が入っています。同じテストの以後の <code>Check</code> は、新しいケースを生成する前に保存済みのケースを再実行し、まだ失敗するなら失敗にします。回帰ケースがコードとともにバージョン管理に入るわけです。バグを直した後も、このファイルは回帰テストのケースとして残してください。削除すればその再実行はなくなりますが、実行を通すためだけに削除しないでください。この挙動を調整するオプションが3つあります。<code>NoSave</code> は実行に書き込みをさせません。<code>NoReplay</code> は保存済みケースを飛ばします。<code>ReplayFile</code> またはフラグ <code>-pbt.replay=FILE</code> は、どのテストでも保存済みファイルを1つ再実行します。あるテストのケースを別のテストに渡すときや、CIのログにある失敗を手元で再現するときに使います。<code>go test</code> は各テストバイナリをパッケージのディレクトリで実行します。そのため、報告にある <code>testdata/pbt/...</code> のような相対パスを <code>-pbt.replay</code> に渡すと、そのディレクトリが基準になります。</p>
 <p><code>HealthStale</code> は、保存した取り出しのコメントが今の再実行の取り出しと異なるとき、デフォルトで警告します。生成器が変わると、同じ選択が別の入力になることがあります。警告にある保存時の文字列と今の文字列を比べ、元の値をまだ試す必要があるなら、その値を明示的にテストしてください。陳腐化したケースの再実行が通過しても、元の回帰が直ったことの証明にはなりません。</p>
 <p>比較は文字列として描画した値で行い、値の深い比較は行いません。切り詰めで変化が隠れることがあり、ポインターや独自の書式のように描画が安定しない取り出しは比較しません。再実行は保存したコメントを書き換えません。</p>
@@ -551,7 +552,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">縮小</a></span>
 <span><a href="05-stateful">ステートフルテスト</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

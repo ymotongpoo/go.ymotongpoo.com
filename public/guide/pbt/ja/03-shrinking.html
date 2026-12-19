@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -225,12 +225,12 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] failure was named &#34;accepted invalid port&#34;
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;0&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;0&#34;): accepted invalid port
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestNamedPort&#39; -pbt.seed=0x1 -pbt.failures=2
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestNamedPort$&#39; -pbt.seed=0x1 -pbt.failures=2
 </span></span><span style="display:flex;"><span>[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 </span></span><span style="display:flex;"><span>[pbt] failure was named &#34;rejected valid port&#34;
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;7000&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;7000&#34;): rejected valid port
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestNamedPort&#39; -pbt.seed=0x1 -pbt.failures=2
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestNamedPort$&#39; -pbt.seed=0x1 -pbt.failures=2
 </span></span></code></pre><p>名前は、アサーションの位置、パニックの型と位置、ステートフルテストのコマンドの検査に代わって、失敗の識別子になります。縮小はその名前を保ち、<code>MaxFailures</code> は名前の違う失敗を別の失敗として数えます。複数の失敗を集めるときの保存ファイル名の接尾辞と、<code>HealthFlaky</code> の再実行での比較にも、同じ識別子を使います。</p>
 <p>名前には原因を表す語を使い、生成した値を含めないでください。値を含めると、値ごとに別の失敗になり、縮小が進まなくなります。<code>Signature</code> を呼ばなければ、自動の識別子がそのまま使われます。失敗の前に呼んでも後に呼んでもかまいません。遅延呼び出しやクリーンアップのコールバックの中での呼び出しも含めて、最後の呼び出しが有効です。<code>Conjunction</code> は1つのケースを共有するので、どの部分で付けた名前もケース全体の名前になります。通過したケースでは、名前は無視されます。</p>
 <h2 id="失敗が再現しないとき">失敗が再現しないとき</h2>
@@ -248,7 +248,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] property failed after 55 passed checks and 3 shrink steps (size 42)
 </span></span><span style="display:flex;"><span>[pbt] key (IntRange(0, 9)) = 4
 </span></span><span style="display:flex;"><span>[pbt] error: cache miss for key 4
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestCache&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestCache$&#39; -pbt.seed=0x1
 </span></span><span style="display:flex;"><span>[pbt] health: HealthFlaky: the failure did not recur when its input was replayed (the replay passed); the original failure was at flaky_test.go:21 (IgnoreHealth(HealthFlaky) hides it)
 </span></span></code></pre><p>それでも <code>Check</code> はケースを縮小して保存します。6章の競合のように、ときどきしか再現しない失敗も失敗だからです。注記は、縮小したケースを再実行しても失敗しないかもしれないことを知らせます。報告を信頼する前に、プロパティを直してください。競合を捕まえた6章の並行テストにはこの注記が付くことがあり、そこでは想定どおりの結果です。</p>
 <h2 id="縮小がしないこと">縮小がしないこと</h2>
@@ -258,7 +258,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="02-distribution">サイズ、分布、統計</a></span>
 <span><a href="04-properties">プロパティと実行</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

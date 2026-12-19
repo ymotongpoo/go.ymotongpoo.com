@@ -222,12 +222,12 @@ var namedPortProperty = func(t *pbt.T) {
 [pbt] failure was named "accepted invalid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 名前は、アサーションの位置、パニックの型と位置、ステートフルテストのコマンドの検査に代わって、失敗の識別子になります。
@@ -267,7 +267,7 @@ var flakyProperty = func(t *pbt.T) {
 [pbt] property failed after 55 passed checks and 3 shrink steps (size 42)
 [pbt] key (IntRange(0, 9)) = 4
 [pbt] error: cache miss for key 4
-[pbt] reproduce: go test -run 'TestCache' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestCache$' -pbt.seed=0x1
 [pbt] health: HealthFlaky: the failure did not recur when its input was replayed (the replay passed); the original failure was at flaky_test.go:21 (IgnoreHealth(HealthFlaky) hides it)
 ```
 

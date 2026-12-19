@@ -48,7 +48,7 @@ var billingProperty = func(t *pbt.T) {
 [pbt] property failed after 39 passed checks and 13 shrink steps (size 40)
 [pbt] start (Time()) = time.Date(1970, time.January, 31, 23, 59, 59, 999999999, time.UTC)
 [pbt] error: next billing date 1970-03-03 is not in February
-[pbt] reproduce: go test -run 'TestBilling' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBilling$' -pbt.seed=0x1
 ```
 
 `AddDate` は1月31日の1か月後を正規化して3月3日にします。
@@ -189,7 +189,7 @@ var displayNameProperty = func(t *pbt.T) {
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0
 [pbt] error: display name "Aaaaaaaaa" is too long for the badge
-[pbt] reproduce: go test -run 'TestDisplayName' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDisplayName$' -pbt.seed=0x1
 ```
 
 名前は、長さの検査にまだ引っかかる最短の文字列である `a` 9文字まで縮みました。

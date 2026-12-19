@@ -1,4 +1,4 @@
-# pbt 利用ガイド（v0.8.3）
+# pbt 利用ガイド（v0.8.4）
 
 > Goのプロパティベーステストライブラリpbtの利用ガイドを1つのファイルにまとめたものです。文書の索引は https://go.ymotongpoo.com/pbt/guide/llms.txt にあります。
 
@@ -12,7 +12,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 機能の範囲はErlangの[PropEr](https://proper-testing.github.io/)に合わせています。
 分布を利用者が制御できる生成器、その制御を確かめる統計、モデルに対するステートフルテストと並行テスト、状態機械、標的型探索、存在性のプロパティです。
 
-このガイドはpbt v0.8.3を対象にしています。
+このガイドはpbt v0.8.4を対象にしています。
 `go test` でテストを書いていることを前提にしています。
 関数ごとの説明は[パッケージドキュメント](https://pkg.go.dev/go.ymotongpoo.com/pbt)にあります。
 ここでは、部品どうしがどう組み合わさるか、どの場面でどれを使うかを説明します。
@@ -20,7 +20,7 @@ pbtは入力を生成し、失敗した入力を小さなケースへ縮小し�
 ## インストール
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.8.3
+go get go.ymotongpoo.com/pbt@v0.8.4
 ```
 
 pbtはGo 1.25以降で動き、標準ライブラリ以外に依存しません。
@@ -97,18 +97,17 @@ var biggestProperty = func(t *pbt.T) {
 [pbt] property failed after 12 passed checks and 20 shrink steps (size 13)
 [pbt] xs (SliceOfN(Int(), 1, -1)) = []int{-1}
 [pbt] error: biggest([-1]) = 0, want -1
-[pbt] reproduce: go test -run 'TestBiggest' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBiggest$' -pbt.seed=0x1
 ```
 
 1行ずつ読んでみましょう。
 
 1行目は、失敗までに通過したケースの数と、表示しているケースに至るまでの縮小のステップ数です。
-失敗したケースはサイズ13で見つかりました。
+失敗したケースが見つかったときのサイズパラメーターは13でした。
 
 次に、プロパティが取り出した値が、ラベル、生成器、値の順にすべて並びます。
-最初に失敗したスライスには13個の要素がありました。
-縮小器がそれを1個にまで減らし、その1個を最小の負の数にしました。
-`[-1]` が、まだ失敗する最小の入力です。
+最初に失敗したスライスは、要素が1つの `[-4]` でした。
+縮小器は `-4` を、0に最も近い負の整数である `-1` まで縮小しました。
 
 `error:` の行は `Fatalf` に渡したメッセージです。
 ログの行、パニック、`OnFail` のコールバックの出力もここに並びます。
@@ -181,7 +180,7 @@ var billingProperty = func(t *pbt.T) {
 [pbt] property failed after 39 passed checks and 13 shrink steps (size 40)
 [pbt] start (Time()) = time.Date(1970, time.January, 31, 23, 59, 59, 999999999, time.UTC)
 [pbt] error: next billing date 1970-03-03 is not in February
-[pbt] reproduce: go test -run 'TestBilling' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBilling$' -pbt.seed=0x1
 ```
 
 `AddDate` は1月31日の1か月後を正規化して3月3日にします。
@@ -322,7 +321,7 @@ var displayNameProperty = func(t *pbt.T) {
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0
 [pbt] error: display name "Aaaaaaaaa" is too long for the badge
-[pbt] reproduce: go test -run 'TestDisplayName' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDisplayName$' -pbt.seed=0x1
 ```
 
 名前は、長さの検査にまだ引っかかる最短の文字列である `a` 9文字まで縮みました。
@@ -821,12 +820,12 @@ var namedPortProperty = func(t *pbt.T) {
 [pbt] failure was named "accepted invalid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 名前は、アサーションの位置、パニックの型と位置、ステートフルテストのコマンドの検査に代わって、失敗の識別子になります。
@@ -866,7 +865,7 @@ var flakyProperty = func(t *pbt.T) {
 [pbt] property failed after 55 passed checks and 3 shrink steps (size 42)
 [pbt] key (IntRange(0, 9)) = 4
 [pbt] error: cache miss for key 4
-[pbt] reproduce: go test -run 'TestCache' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestCache$' -pbt.seed=0x1
 [pbt] health: HealthFlaky: the failure did not recur when its input was replayed (the replay passed); the original failure was at flaky_test.go:21 (IgnoreHealth(HealthFlaky) hides it)
 ```
 
@@ -1183,11 +1182,11 @@ var portProperty = func(t *pbt.T) {
 [pbt] failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0") accepted 0
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000") rejected a valid port
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 デフォルトでは、失敗した行が違うか、パニックの型か発生位置が違うとき、2つの失敗は異なるものとみなされます。
@@ -1205,8 +1204,13 @@ var portProperty = func(t *pbt.T) {
 
 ## シード、保存したケース、再実行
 
-すべての報告は、実行のシードを含む `reproduce:` の行で終わります。
-そのシードを `-pbt.seed` に渡すと、プロパティのコードとpbtのバージョンが同じであれば、失敗したケースを含む同じケースの列が繰り返されます。
+探索で失敗が見つかると、`reproduce:` の行に、同じシードでテストを再実行するコマンドが表示されます。
+`-pbt.checks`、`-pbt.startsize`、`-pbt.maxsize`、`-pbt.searchsteps` は、コマンドラインでデフォルトと異なる値を指定し、テストがその値を使った場合に、コマンドにも入ります。
+これらの値が、探索がどのケースまで到達するかを決めるからです。
+テストコードのオプションは、再実行でもそのまま適用されます。
+カバレッジ誘導探索はプロセス全体のカバレッジに依存するので、保存したケースを再実行してください。
+
+このコマンドは、元の実行と同じバージョンのプロパティのコードとpbtで実行してください。
 pbtを更新すると、同じシードから生成されるケースが変わることがあります。
 v0.3.2では整数生成の修正により、一部のシードで生成結果が変わります。
 v0.4.0では、一部の再帰的な型について `Make` が生成する値が変わり、縮小器が別の、より小さなケースに到達することがあります。
@@ -1626,7 +1630,7 @@ func (q *leakyQueue) Close(id int) error {
 [pbt] log:   3. var3 = open() -> 1
 [pbt] log: model state before step 3: []
 [pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
-[pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestQueue$' -pbt.seed=0x1
 ```
 
 JSONの報告では、同じ失敗を構造化データとして読めます。
@@ -1720,7 +1724,7 @@ var delayedWriteProperty = func(t *pbt.T) {
 ```text
 [pbt] property failed after 38 passed checks and 16 shrink steps (size 39)
 [pbt] error: step 6: postcondition of read() failed: read 0, want 7
-[pbt] reproduce: go test -run 'TestDelayedWrite' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDelayedWrite$' -pbt.seed=0x1
 [pbt] causality (32 continuations per prefix, seed 0x1):
 [pbt]   steps are generated commands of the first failing case, before shrinking in this run
 [pbt]   after 0 of 6 steps: 0/32 fail with the same identity
@@ -2072,7 +2076,7 @@ var poolProperty = func(t *pbt.T) {
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
 [pbt] workers (IntRange(1, 4)) = 1
 [pbt] error: a job waited 101
-[pbt] reproduce: go test -run 'TestPool' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestPool$' -pbt.seed=0x1
 ```
 
 報告には、失敗したケースのすべての効用が載ります。
@@ -2127,7 +2131,7 @@ var scanWorkProperty = func(t *pbt.T) {
 [pbt] utility comparisons = 21
 [pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 [pbt] error: scan used 21 comparisons, limit 20
-[pbt] reproduce: go test -run 'TestScanWork' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestScanWork$' -pbt.seed=0x1
 ```
 
 実際のプロジェクトでは、経過時間も同じように扱えます。
@@ -2503,7 +2507,7 @@ var rfc3339Property = func(t *pbt.T) {
 [pbt] property failed after 1 passed checks and 19 shrink steps (size 2)
 [pbt] s (RFC3339()) = "1970-01-01T00:00:00z"
 [pbt] error: time.Parse rejects 1970-01-01T00:00:00z: parsing time "1970-01-01T00:00:00z" as "2006-01-02T15:04:05Z07:00": cannot parse "z" as "Z07:00"
-[pbt] reproduce: go test -run 'TestRFC3339' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestRFC3339$' -pbt.seed=0x1
 ```
 
 RFC 3339は小文字の `z` と `t` を許しますが、`time.Parse` はそれらを受理しません。
@@ -3033,15 +3037,30 @@ git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/
 pbtをリンクしないテストバイナリは `-pbt.*` のフラグを受け付けないので、ほかのテストがあるモジュールでは、これらのフラグを付けた `go test ./...` が失敗します。
 `go test` は各テストバイナリをパッケージのディレクトリで実行するので、`-pbt.json` には絶対パスを渡します。
 
+`go list` が失敗すると、`pbt_packages` は途中までの出力を捨てて、その終了ステータスを返します。
+そのため、読み込めないパッケージがあると、この手順はそこで止まります。
+`awk` へのパイプラインのままだと `awk` の終了ステータスが返り、パッケージを1つも走らせないか、`go list` が失敗する前に出力したパッケージだけを走らせます。
+ループは一覧をいったん変数に代入してから使います。
+`$(...)` を回すループは、`set -e` や `pipefail` があっても、中のコマンドの終了ステータスを見ないからです。
+`pbt_packages` は、pbtをリンクするテストバイナリが1つもないときにも失敗します。
+`go test` が失敗すると `run_reports` は1行を表示し、止まらずに次のパッケージへ進みます。
+失敗したプロパティはレポートに記録されるからです。
+ビルドできないパッケージは、レポートを残しません。
+
 ```sh
 pbt_packages() {
-  go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./... |
-    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }'
+  deps=$(go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./...) || return
+  pkgs=$(printf '%s\n' "$deps" |
+    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }') || return
+  [ -n "$pkgs" ] || { echo "no test binary links pbt" >&2; return 1; }
+  printf '%s\n' "$pkgs"
 }
 run_reports() { # usage: run_reports DIR
-  mkdir -p "$1"
-  for pkg in $(pbt_packages); do
-    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl"
+  pkgs=$(pbt_packages) || return
+  mkdir -p "$1" || return
+  printf '%s\n' "$pkgs" | while read -r pkg; do
+    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl" ||
+      echo "$pkg: go test failed" >&2
   done
 }
 reports=$(mktemp -d)
@@ -3067,7 +3086,7 @@ jq -r '.test as $t | .saved_cases[]
 走らなかったテストや、`NoReplay` か `TestdataDir` を使うテストのファイルも、この一覧に入ります。
 
 ```sh
-for pkg in $(pbt_packages); do
+pkgs=$(pbt_packages) && printf '%s\n' "$pkgs" | while read -r pkg; do
   dir=$(go list -f '{{.Dir}}' "$pkg")
   [ -d "$dir/testdata/pbt" ] || continue
   (cd "$dir" && find testdata/pbt -type f | sort) > "$reports/files"
@@ -3121,13 +3140,18 @@ def compare($t; $x; $y):
 ```
 
 続いて、マージベースを切り離したworktreeで同じシードとフラグで走らせ、パッケージごとにレポートを比べます。
+`base_reports` は実行が失敗してもworktreeを削除し、失敗したときは比較を始めません。
 
 ```sh
-prefix=$(git rev-parse --show-prefix)
-git worktree add --detach "$reports/base-tree" "$base"
-(cd "$reports/base-tree/$prefix" && run_reports "$reports/base")
-git worktree remove --force "$reports/base-tree"
-for f in "$reports"/base/*.jsonl; do
+base_reports() {
+  prefix=$(git rev-parse --show-prefix) || return
+  git worktree add --detach "$reports/base-tree" "$base" || return
+  base_status=0
+  (cd "$reports/base-tree/$prefix" && run_reports "$reports/base") || base_status=$?
+  git worktree remove --force "$reports/base-tree" || return
+  return "$base_status"
+}
+base_reports && for f in "$reports"/base/*.jsonl; do
   head="$reports/head/$(basename "$f")"
   if [ -f "$head" ]; then
     jq -n -r --slurpfile base "$f" --slurpfile head "$head" -f pbt-compare.jq

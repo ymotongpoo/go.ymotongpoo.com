@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li><a href="01-generators">生成器</a></li>
@@ -142,7 +142,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
 </span></span><span style="display:flex;"><span>[pbt] workers (IntRange(1, 4)) = 1
 </span></span><span style="display:flex;"><span>[pbt] error: a job waited 101
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestPool&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestPool$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>報告には、失敗したケースのすべての効用が載ります。通過した実行では、要約に各目的の最良の値が載ります。目的どうしで探索のステップを分け合うので、目的が複数ある実行には <code>SearchSteps</code> で多めのステップを与えてください。目的が1つのプロパティは、以前とまったく同じように探索します。</p>
 <h2 id="遅い入力を探す">遅い入力を探す</h2>
 <p>性能のプロパティでは、テスト対象の呼び出しにかかった時間を最大化できます。先に入力を取り出し、呼び出しの直前に <code>time.Now()</code> を記録し、<code>time.Since(start).Seconds()</code> を <code>t.Maximize(&quot;seconds&quot;, elapsed)</code> に渡します。こうすると、生成にかかった時間が効用に入りません。</p>
@@ -175,7 +175,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] utility comparisons = 21
 </span></span><span style="display:flex;"><span>[pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 </span></span><span style="display:flex;"><span>[pbt] error: scan used 21 comparisons, limit 20
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestScanWork&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestScanWork$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>実際のプロジェクトでは、経過時間も同じように扱えます。測った時間を最大化し、許容できる上限をアサーションにします。<code>Maximize</code> だけではケースは失敗しません。通過した探索は最良の効用を報告しますが、反例は保存しません。上限のアサーションがあれば遅いケースが失敗になり、通常の実行と同じように縮小されて保存されます。ガイドのテストは、仕込んだ失敗をテストスイートに書き込まないように、記録用のTBを通して <code>NoSave</code> を付けています。</p>
 <h2 id="コードカバレッジで探索する">コードカバレッジで探索する</h2>
 <p><code>CoverageGuided()</code> か <code>-pbt.coverage</code> は、<code>testing.Coverage</code> を使う実験的な探索を有効にします。デフォルトでは無効です。<code>go test -cover</code> でビルドし、<code>-coverpkg</code> でカバレッジを数えるパッケージを選んでください。計装されていなければ、pbtはヒントをログに出して通常の探索を使います。</p>
@@ -249,7 +249,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="07-fsm">状態機械</a></span>
 <span><a href="09-types">型から導く生成器</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

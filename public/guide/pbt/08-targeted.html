@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -142,7 +142,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
 </span></span><span style="display:flex;"><span>[pbt] workers (IntRange(1, 4)) = 1
 </span></span><span style="display:flex;"><span>[pbt] error: a job waited 101
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestPool&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestPool$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>The report lists every utility of the failing case. A passing run lists the best value of each objective in its summary. The objectives share the search steps, so give a run with several of them more steps with <code>SearchSteps</code>. A property with a single objective searches exactly as before.</p>
 <h2 id="searching-for-slow-inputs">Searching for slow inputs</h2>
 <p>A performance property can maximize the elapsed duration of the call under test. Draw the input first, record <code>time.Now()</code> immediately before the call, then pass <code>time.Since(start).Seconds()</code> to <code>t.Maximize(&quot;seconds&quot;, elapsed)</code>. This keeps generation time out of the utility.</p>
@@ -175,7 +175,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] utility comparisons = 21
 </span></span><span style="display:flex;"><span>[pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 </span></span><span style="display:flex;"><span>[pbt] error: scan used 21 comparisons, limit 20
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestScanWork&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestScanWork$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>Elapsed time works the same way in a real project: maximize the measured duration and assert the acceptable bound. <code>Maximize</code> alone does not fail a case. A passing search reports its best utility but saves no counterexample. The bound makes a slow case fail so that normal runs shrink and save it. The guide's test uses <code>NoSave</code> through its recorder to avoid writing the planted failure into the suite.</p>
 <h2 id="searching-with-code-coverage">Searching with code coverage</h2>
 <p><code>CoverageGuided()</code> or <code>-pbt.coverage</code> enables an experimental search based on <code>testing.Coverage</code>. It is off by default. Build with <code>go test -cover</code>, and use <code>-coverpkg</code> to select the packages whose coverage matters. Without instrumentation, pbt logs a hint and uses ordinary search.</p>
@@ -249,7 +249,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="07-fsm">State machines</a></span>
 <span><a href="09-types">Generators from types</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li class="current"><a href="01-generators">Generators</a></li>
@@ -135,7 +135,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] property failed after 39 passed checks and 13 shrink steps (size 40)
 </span></span><span style="display:flex;"><span>[pbt] start (Time()) = time.Date(1970, time.January, 31, 23, 59, 59, 999999999, time.UTC)
 </span></span><span style="display:flex;"><span>[pbt] error: next billing date 1970-03-03 is not in February
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestBilling&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestBilling$&#39; -pbt.seed=0x1
 </span></span></code></pre><p><code>AddDate</code> normalizes January 31 plus one month to March 3. The run found the last nanosecond of a month. The shrinker then moved it to January 1970, the month of the Unix epoch, which is where <code>Time</code> shrinks. <code>TimeRange(lo, hi)</code> keeps values in a range and in the location of <code>lo</code>. In a location with daylight saving time, it also moves values next to a change of offset: to the moment of the change, the nanosecond before it, or the half hours around it. <code>Zone</code> loads IANA time zones, by default a list of zones with unusual rules, and <code>FixedZone</code> draws fixed offsets.</p>
 <p>The address generators return the types of <code>net/netip</code>. <code>IPv4</code> and <code>IPv6</code> draw a share of their addresses from the special-purpose blocks of RFC 6890. Among them are loopback, private networks, link local, documentation and multicast, and, for IPv6, IPv4-mapped addresses. <code>AddrIn</code> keeps addresses inside the prefixes you give it.</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#57606a">// The client of a request is an address inside the private networks of</span><span style="color:#fff">
@@ -225,7 +225,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = &#34;aaaaaaaaa&#34;
 </span></span><span style="display:flex;"><span>[pbt]   age (IntRange(0, 120)) = 0
 </span></span><span style="display:flex;"><span>[pbt] error: display name &#34;Aaaaaaaaa&#34; is too long for the badge
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestDisplayName&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestDisplayName$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>The name shrank to the shortest string that still breaks the length check, nine letters of <code>a</code>, and the age to 0 because it played no part in the failure. A report lists labeled draws up to three levels deep and cuts each value at 2000 characters; the <code>ReportDepth</code> and <code>ReportLimit</code> options change both.</p>
 <p>A draw at the top level of the property appears in the report even without a label. When the draw is assigned to a single variable, as in <code>start := pbt.Time().Draw(t, &quot;&quot;)</code> above, the report names the value after the variable. Otherwise it gives the file and the line of the draw, as in <code>Int() at prop_test.go:12 = 5</code>. The report reads the source file to find the variable. When the file is not available, for example in a binary built with <code>-trimpath</code>, the report gives the line. <code>Verbose()</code> or <code>-pbt.v</code> adds the line to every draw.</p>
 <h2 id="sampling-outside-a-property">Sampling outside a property</h2>
@@ -243,7 +243,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="./">Getting started</a></span>
 <span><a href="02-distribution">Size, distribution and statistics</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

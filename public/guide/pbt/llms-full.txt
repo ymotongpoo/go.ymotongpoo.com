@@ -1,4 +1,4 @@
-# pbt user guide (v0.8.3)
+# pbt user guide (v0.8.4)
 
 > The user guide of pbt, a property-based testing library for Go, in one file. The index of the documentation is https://go.ymotongpoo.com/pbt/guide/llms.txt.
 
@@ -8,12 +8,12 @@
 
 pbt is a property-based testing library for Go. A property is a test that must hold for every input of some shape. pbt generates the inputs, shrinks a failing one to a small case, and saves that case so that the next `go test` run replays it. The feature set follows Erlang's [PropEr](https://proper-testing.github.io/): generators whose distribution you control, statistics to check that control, stateful and parallel command testing, state machines, targeted search, and existential properties.
 
-This guide describes pbt v0.8.3. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
+This guide describes pbt v0.8.4. It assumes that you write tests with `go test`. The [package documentation](https://pkg.go.dev/go.ymotongpoo.com/pbt) is the reference for every function; the chapters here explain how the pieces fit together and which one to reach for.
 
 ## Install
 
 ```sh
-go get go.ymotongpoo.com/pbt@v0.8.3
+go get go.ymotongpoo.com/pbt@v0.8.4
 ```
 
 pbt needs Go 1.25 or later and has no dependencies outside the standard library. Import it as `go.ymotongpoo.com/pbt`.
@@ -82,13 +82,13 @@ The guide's test runs `biggestProperty` with `Seed(1)` and `NoSave()` to capture
 [pbt] property failed after 12 passed checks and 20 shrink steps (size 13)
 [pbt] xs (SliceOfN(Int(), 1, -1)) = []int{-1}
 [pbt] error: biggest([-1]) = 0, want -1
-[pbt] reproduce: go test -run 'TestBiggest' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBiggest$' -pbt.seed=0x1
 ```
 
 Read it line by line.
 
-- The first line says how many cases passed before the failure, and how many shrink steps it took to reach the case shown. The failing case was found at size 13.
-- Every value the property drew is listed with its label, its generator and its value. The slice that failed first had 13 elements; the shrinker removed all but one and reduced that one to the smallest negative number. `[-1]` is the smallest input that still fails.
+- The first line says how many cases passed before the failure, and how many shrink steps it took to reach the case shown. The size parameter was 13 when the failing case was found.
+- Every value the property drew is listed with its label, its generator and its value. The first failing slice was `[-4]`, with one element. The shrinker changed `-4` to `-1`, the negative integer closest to zero.
 - The `error:` line is the message passed to `Fatalf`. Log lines, panics and the output of `OnFail` callbacks appear here as well.
 - The last line is the command that reproduces the run, seed included.
 
@@ -138,7 +138,7 @@ var billingProperty = func(t *pbt.T) {
 [pbt] property failed after 39 passed checks and 13 shrink steps (size 40)
 [pbt] start (Time()) = time.Date(1970, time.January, 31, 23, 59, 59, 999999999, time.UTC)
 [pbt] error: next billing date 1970-03-03 is not in February
-[pbt] reproduce: go test -run 'TestBilling' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestBilling$' -pbt.seed=0x1
 ```
 
 `AddDate` normalizes January 31 plus one month to March 3. The run found the last nanosecond of a month. The shrinker then moved it to January 1970, the month of the Unix epoch, which is where `Time` shrinks. `TimeRange(lo, hi)` keeps values in a range and in the location of `lo`. In a location with daylight saving time, it also moves values next to a change of offset: to the moment of the change, the nanosecond before it, or the half hours around it. `Zone` loads IANA time zones, by default a list of zones with unusual rules, and `FixedZone` draws fixed offsets.
@@ -257,7 +257,7 @@ var displayNameProperty = func(t *pbt.T) {
 [pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = "aaaaaaaaa"
 [pbt]   age (IntRange(0, 120)) = 0
 [pbt] error: display name "Aaaaaaaaa" is too long for the badge
-[pbt] reproduce: go test -run 'TestDisplayName' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDisplayName$' -pbt.seed=0x1
 ```
 
 The name shrank to the shortest string that still breaks the length check, nine letters of `a`, and the age to 0 because it played no part in the failure. A report lists labeled draws up to three levels deep and cuts each value at 2000 characters; the `ReportDepth` and `ReportLimit` options change both.
@@ -627,12 +627,12 @@ Running it with `Seed(1)` and `MaxFailures(2)` produces:
 [pbt] failure was named "accepted invalid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0"): accepted invalid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] failure was named "rejected valid port"
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000"): rejected valid port
-[pbt] reproduce: go test -run 'TestNamedPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestNamedPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 The name replaces the assertion site, panic type and site, or stateful command check as the failure identity. Shrinking keeps that name, and `MaxFailures` counts different names as different failures. The same identity determines saved-file suffixes when collecting several failures and the replay comparison for `HealthFlaky`.
@@ -660,7 +660,7 @@ var flakyProperty = func(t *pbt.T) {
 [pbt] property failed after 55 passed checks and 3 shrink steps (size 42)
 [pbt] key (IntRange(0, 9)) = 4
 [pbt] error: cache miss for key 4
-[pbt] reproduce: go test -run 'TestCache' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestCache$' -pbt.seed=0x1
 [pbt] health: HealthFlaky: the failure did not recur when its input was replayed (the replay passed); the original failure was at flaky_test.go:21 (IgnoreHealth(HealthFlaky) hides it)
 ```
 
@@ -915,11 +915,11 @@ var portProperty = func(t *pbt.T) {
 [pbt] failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)
 [pbt] s (StringOf(SampledFrom(10 values))) = "0"
 [pbt] error: parsePort("0") accepted 0
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 [pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 [pbt] s (StringOf(SampledFrom(10 values))) = "7000"
 [pbt] error: parsePort("7000") rejected a valid port
-[pbt] reproduce: go test -run 'TestPort' -pbt.seed=0x1 -pbt.failures=2
+[pbt] reproduce: go test -run '^TestPort$' -pbt.seed=0x1 -pbt.failures=2
 ```
 
 By default, two failures are different when they fail at different lines, or panic with different types or at different places. That is the same identity that keeps a shrink on one bug (chapter 3). A failure that the shrinker meets on the way, failing in a new way, becomes one of the `n` as well. Each failure gets the full `ShrinkTime` budget. The second minimum, 7000, is a local one. The true boundary is 6554, but the path to it needs a larger digit in a later place, and the shrinker does not try that. Saved failures replay together, and a run that replays a failing saved case does not search for more. `CheckExists` ignores the option.
@@ -928,7 +928,9 @@ When several causes share one assertion, call `t.Signature` with a stable name f
 
 ## Seeds, saved cases and replay
 
-Every report ends with a `reproduce:` line that carries the seed of the run. Passing that seed with `-pbt.seed` repeats the same sequence of cases, including the failing one, on the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
+When a search finds a failure, the `reproduce:` line gives a command that runs the test again with the same seed. The command also carries `-pbt.checks`, `-pbt.startsize`, `-pbt.maxsize` and `-pbt.searchsteps` when the command line set them to a value other than the default and the test used that value, because they decide which cases the search reaches. Options in the test code apply again by themselves. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.
+
+Run the command with the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, `Make` generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses `Make` on a recursive type can produce a different value.
 
 The failing case is also saved under `testdata/pbt/<TestName>/<hash>` as a text file with the size, the drawn values as comments, and the choices. Every later `Check` of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: `NoSave` keeps a run from writing, `NoReplay` skips the saved cases, and `ReplayFile` or `-pbt.replay=FILE` replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log. `go test` runs each test binary in its package directory, so a relative replay path, such as the `testdata/pbt/...` path in a report, starts from that directory.
 
@@ -1212,7 +1214,7 @@ The report shows the program, the history of the run and the model state before 
 [pbt] log:   3. var3 = open() -> 1
 [pbt] log: model state before step 3: []
 [pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
-[pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestQueue$' -pbt.seed=0x1
 ```
 
 The JSON report carries the same failure as structured data. This is the `failures[0].stateful` object from `TestQueueJSONReport`, with the rest of the run and case omitted.
@@ -1292,7 +1294,7 @@ var delayedWriteProperty = func(t *pbt.T) {
 ```text
 [pbt] property failed after 38 passed checks and 16 shrink steps (size 39)
 [pbt] error: step 6: postcondition of read() failed: read 0, want 7
-[pbt] reproduce: go test -run 'TestDelayedWrite' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDelayedWrite$' -pbt.seed=0x1
 [pbt] causality (32 continuations per prefix, seed 0x1):
 [pbt]   steps are generated commands of the first failing case, before shrinking in this run
 [pbt]   after 0 of 6 steps: 0/32 fail with the same identity
@@ -1570,7 +1572,7 @@ var poolProperty = func(t *pbt.T) {
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
 [pbt] workers (IntRange(1, 4)) = 1
 [pbt] error: a job waited 101
-[pbt] reproduce: go test -run 'TestPool' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestPool$' -pbt.seed=0x1
 ```
 
 The report lists every utility of the failing case. A passing run lists the best value of each objective in its summary. The objectives share the search steps, so give a run with several of them more steps with `SearchSteps`. A property with a single objective searches exactly as before.
@@ -1615,7 +1617,7 @@ var scanWorkProperty = func(t *pbt.T) {
 [pbt] utility comparisons = 21
 [pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 [pbt] error: scan used 21 comparisons, limit 20
-[pbt] reproduce: go test -run 'TestScanWork' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestScanWork$' -pbt.seed=0x1
 ```
 
 Elapsed time works the same way in a real project: maximize the measured duration and assert the acceptable bound. `Maximize` alone does not fail a case. A passing search reports its best utility but saves no counterexample. The bound makes a slow case fail so that normal runs shrink and save it. The guide's test uses `NoSave` through its recorder to avoid writing the planted failure into the suite.
@@ -1910,7 +1912,7 @@ var rfc3339Property = func(t *pbt.T) {
 [pbt] property failed after 1 passed checks and 19 shrink steps (size 2)
 [pbt] s (RFC3339()) = "1970-01-01T00:00:00z"
 [pbt] error: time.Parse rejects 1970-01-01T00:00:00z: parsing time "1970-01-01T00:00:00z" as "2006-01-02T15:04:05Z07:00": cannot parse "z" as "Z07:00"
-[pbt] reproduce: go test -run 'TestRFC3339' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestRFC3339$' -pbt.seed=0x1
 ```
 
 RFC 3339 allows a lower-case `z` and `t`, and `time.Parse` rejects them, as it rejects the leap second `23:59:60`. Whether that matters depends on where your timestamps come from. The property makes the decision visible, and the shrunk case shows the difference in one character. The documentation of each generator lists the differences between the standard and the parsers of Go's standard library, as measured on Go 1.26, and names the releases where a difference changed: `url.Parse` accepts IPvFuture literals such as `http://[v1.x]/` up to Go 1.25.1 and rejects them from Go 1.25.2. The tests of the package pin the differences on every supported version of Go.
@@ -2301,15 +2303,22 @@ git diff --diff-filter=DR --name-status "$base" HEAD -- ':(glob)**/testdata/pbt/
 
 Next, run each package whose test binary links pbt, and write one report per package. A test binary that does not link pbt rejects the `-pbt.*` flags, so `go test ./...` with these flags fails in a module that has other tests. `go test` runs each test binary in its package directory, so give `-pbt.json` an absolute path.
 
+If `go list` fails, `pbt_packages` discards its partial output and returns its status, so a package that does not load stops the step. A pipeline into `awk` would return the status of `awk` and run no package, or only the packages that `go list` printed before it failed. The loops assign the list to a variable before they use it, because a loop over `$(...)` ignores the status of the command inside, even under `set -e` and `pipefail`. `pbt_packages` also fails when no test binary links pbt. A failing `go test` prints a line and does not stop `run_reports`, because the report records a failing property; a package that does not build leaves no report.
+
 ```sh
 pbt_packages() {
-  go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./... |
-    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }'
+  deps=$(go list -test -f '{{.ImportPath}} {{join .Deps " "}}' ./...) || return
+  pkgs=$(printf '%s\n' "$deps" |
+    awk '$1 ~ /\.test$/ && / go\.ymotongpoo\.com\/pbt( |$)/ { sub(/\.test$/, "", $1); print $1 }') || return
+  [ -n "$pkgs" ] || { echo "no test binary links pbt" >&2; return 1; }
+  printf '%s\n' "$pkgs"
 }
 run_reports() { # usage: run_reports DIR
-  mkdir -p "$1"
-  for pkg in $(pbt_packages); do
-    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl"
+  pkgs=$(pbt_packages) || return
+  mkdir -p "$1" || return
+  printf '%s\n' "$pkgs" | while read -r pkg; do
+    go test -count=1 "$pkg" -pbt.nosave -pbt.seed=1 -pbt.json="$1/$(echo "$pkg" | tr / _).jsonl" ||
+      echo "$pkg: go test failed" >&2
   done
 }
 reports=$(mktemp -d)
@@ -2328,7 +2337,7 @@ jq -r '.test as $t | .saved_cases[]
 Then list the files under `testdata/pbt` that no report lists. A renamed or deleted test leaves its directory behind, and no run replays the files in it. The paths in `saved_cases` are relative to the package directory, so compare them package by package. The list also contains the files of a test that did not run, or that uses `NoReplay` or `TestdataDir`.
 
 ```sh
-for pkg in $(pbt_packages); do
+pkgs=$(pbt_packages) && printf '%s\n' "$pkgs" | while read -r pkg; do
   dir=$(go list -f '{{.Dir}}' "$pkg")
   [ -d "$dir/testdata/pbt" ] || continue
   (cd "$dir" && find testdata/pbt -type f | sort) > "$reports/files"
@@ -2379,14 +2388,18 @@ def compare($t; $x; $y):
   end
 ```
 
-Then run the merge base in a detached worktree with the same seed and flags, and compare the reports package by package:
+Then run the merge base in a detached worktree with the same seed and flags, and compare the reports package by package. `base_reports` removes the worktree even when the run fails, and the comparison does not start after a failure:
 
 ```sh
-prefix=$(git rev-parse --show-prefix)
-git worktree add --detach "$reports/base-tree" "$base"
-(cd "$reports/base-tree/$prefix" && run_reports "$reports/base")
-git worktree remove --force "$reports/base-tree"
-for f in "$reports"/base/*.jsonl; do
+base_reports() {
+  prefix=$(git rev-parse --show-prefix) || return
+  git worktree add --detach "$reports/base-tree" "$base" || return
+  base_status=0
+  (cd "$reports/base-tree/$prefix" && run_reports "$reports/base") || base_status=$?
+  git worktree remove --force "$reports/base-tree" || return
+  return "$base_status"
+}
+base_reports && for f in "$reports"/base/*.jsonl; do
   head="$reports/head/$(basename "$f")"
   if [ -f "$head" ]; then
     jq -n -r --slurpfile base "$f" --slurpfile head "$head" -f pbt-compare.jq

@@ -86,7 +86,7 @@ var poolProperty = func(t *pbt.T) {
 [pbt] jobs (SliceOf(IntRange(1, 10))) = []int{3, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 1}
 [pbt] workers (IntRange(1, 4)) = 1
 [pbt] error: a job waited 101
-[pbt] reproduce: go test -run 'TestPool' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestPool$' -pbt.seed=0x1
 ```
 
 The report lists every utility of the failing case. A passing run lists the best value of each objective in its summary. The objectives share the search steps, so give a run with several of them more steps with `SearchSteps`. A property with a single objective searches exactly as before.
@@ -131,7 +131,7 @@ var scanWorkProperty = func(t *pbt.T) {
 [pbt] utility comparisons = 21
 [pbt] xs (SliceOfN(IntRange(0, 9), 0, 10)) = []int{0, 1, 2, 3, 5, 4, 4}
 [pbt] error: scan used 21 comparisons, limit 20
-[pbt] reproduce: go test -run 'TestScanWork' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestScanWork$' -pbt.seed=0x1
 ```
 
 Elapsed time works the same way in a real project: maximize the measured duration and assert the acceptable bound. `Maximize` alone does not fail a case. A passing search reports its best utility but saves no counterexample. The bound makes a slow case fail so that normal runs shrink and save it. The guide's test uses `NoSave` through its recorder to avoid writing the planted failure into the suite.

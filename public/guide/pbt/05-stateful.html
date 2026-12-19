@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -204,7 +204,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt] log:   3. var3 = open() -&gt; 1
 </span></span><span style="display:flex;"><span>[pbt] log: model state before step 3: []
 </span></span><span style="display:flex;"><span>[pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestQueue&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestQueue$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>The JSON report carries the same failure as structured data. This is the <code>failures[0].stateful</code> object from <code>TestQueueJSONReport</code>, with the rest of the run and case omitted.</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#1f2328">{</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#0550ae">&#34;mode&#34;</span><span style="color:#1f2328">:</span> <span style="color:#0a3069">&#34;sequential&#34;</span><span style="color:#1f2328">,</span>
@@ -267,7 +267,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><p><code>TestCausalityFindsEarlyWrite</code> runs it with <code>Seed(1)</code> and <code>Causality(32)</code>. The report contains these lines; the program, history and later prefix rates are omitted here:</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] property failed after 38 passed checks and 16 shrink steps (size 39)
 </span></span><span style="display:flex;"><span>[pbt] error: step 6: postcondition of read() failed: read 0, want 7
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestDelayedWrite&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestDelayedWrite$&#39; -pbt.seed=0x1
 </span></span><span style="display:flex;"><span>[pbt] causality (32 continuations per prefix, seed 0x1):
 </span></span><span style="display:flex;"><span>[pbt]   steps are generated commands of the first failing case, before shrinking in this run
 </span></span><span style="display:flex;"><span>[pbt]   after 0 of 6 steps: 0/32 fail with the same identity
@@ -288,7 +288,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="04-properties">Properties and runs</a></span>
 <span><a href="06-parallel">Parallel testing</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

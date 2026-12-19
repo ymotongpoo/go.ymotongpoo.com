@@ -180,7 +180,7 @@ func (q *leakyQueue) Close(id int) error {
 [pbt] log:   3. var3 = open() -> 1
 [pbt] log: model state before step 3: []
 [pbt] error: step 3: postcondition of open() failed: 1 open tickets, want 0
-[pbt] reproduce: go test -run 'TestQueue' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestQueue$' -pbt.seed=0x1
 ```
 
 JSONの報告では、同じ失敗を構造化データとして読めます。
@@ -274,7 +274,7 @@ var delayedWriteProperty = func(t *pbt.T) {
 ```text
 [pbt] property failed after 38 passed checks and 16 shrink steps (size 39)
 [pbt] error: step 6: postcondition of read() failed: read 0, want 7
-[pbt] reproduce: go test -run 'TestDelayedWrite' -pbt.seed=0x1
+[pbt] reproduce: go test -run '^TestDelayedWrite$' -pbt.seed=0x1
 [pbt] causality (32 continuations per prefix, seed 0x1):
 [pbt]   steps are generated commands of the first failing case, before shrinking in this run
 [pbt]   after 0 of 6 steps: 0/32 fail with the same identity

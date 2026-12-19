@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt 利用ガイド</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">はじめに</a></li>
 <li class="current"><a href="01-generators">生成器</a></li>
@@ -135,7 +135,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] property failed after 39 passed checks and 13 shrink steps (size 40)
 </span></span><span style="display:flex;"><span>[pbt] start (Time()) = time.Date(1970, time.January, 31, 23, 59, 59, 999999999, time.UTC)
 </span></span><span style="display:flex;"><span>[pbt] error: next billing date 1970-03-03 is not in February
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestBilling&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestBilling$&#39; -pbt.seed=0x1
 </span></span></code></pre><p><code>AddDate</code> は1月31日の1か月後を正規化して3月3日にします。実行は月の最後のナノ秒を見つけました。縮小器はそれを、<code>Time</code> の縮小先であるUnixエポックの月、1970年1月へ移しました。<code>TimeRange(lo, hi)</code> は、範囲内の値を <code>lo</code> のロケーションで生成します。夏時間のあるロケーションでは、オフセットが切り替わる時刻の近くにも値を寄せます。切り替わりの瞬間、その1ナノ秒前、前後の30分です。<code>Zone</code> はIANAのタイムゾーンを読み込み、デフォルトでは規則の変わったゾーンの一覧から選びます。<code>FixedZone</code> は固定のオフセットを生成します。</p>
 <p>アドレスの生成器は <code>net/netip</code> の型を返します。<code>IPv4</code> と <code>IPv6</code> は、アドレスの一部をRFC 6890の特殊用途ブロックから生成します。ループバック、プライベートネットワーク、リンクローカル、ドキュメント用、マルチキャスト、IPv6ではさらにIPv4射影アドレスがこれに含まれます。<code>AddrIn</code> は、渡したプレフィックスの中のアドレスだけを生成します。</p>
 <pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span><span style="color:#57606a">// The client of a request is an address inside the private networks of</span><span style="color:#fff">
@@ -225,7 +225,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span><span style="display:flex;"><span>[pbt]   name (StringOfN(SampledFrom(26 values), 1, 12)) = &#34;aaaaaaaaa&#34;
 </span></span><span style="display:flex;"><span>[pbt]   age (IntRange(0, 120)) = 0
 </span></span><span style="display:flex;"><span>[pbt] error: display name &#34;Aaaaaaaaa&#34; is too long for the badge
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestDisplayName&#39; -pbt.seed=0x1
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestDisplayName$&#39; -pbt.seed=0x1
 </span></span></code></pre><p>名前は、長さの検査にまだ引っかかる最短の文字列である <code>a</code> 9文字まで縮みました。年齢は失敗に関係しないので0まで縮んでいます。報告はラベル付きの値を3段の深さまで載せ、1つの値を2000文字で切ります。<code>ReportDepth</code> と <code>ReportLimit</code> のオプションで両方を変えられます。</p>
 <p>プロパティの最上位で取り出した値は、ラベルがなくても報告に載ります。上の <code>start := pbt.Time().Draw(t, &quot;&quot;)</code> のように取り出した値を1つの変数に代入していれば、報告はその変数の名前で値を示します。そうでなければ、<code>Int() at prop_test.go:12 = 5</code> のように、取り出したファイルと行を示します。報告を作るとき、pbtはソースファイルを読んで変数の名前を探します。<code>-trimpath</code> を付けてビルドしたバイナリのようにファイルを読めないときは、行を示します。<code>Verbose()</code> か <code>-pbt.v</code> を付けると、すべての取り出しに行が付きます。</p>
 <h2 id="プロパティの外で値を見る">プロパティの外で値を見る</h2>
@@ -243,7 +243,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="./">はじめに</a></span>
 <span><a href="02-distribution">サイズ、分布、統計</a> →</span>
 </div>
-<footer>pbt 利用ガイド for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt 利用ガイド for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>

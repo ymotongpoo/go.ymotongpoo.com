@@ -52,7 +52,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <div class="layout">
 <nav class="side">
 <h1><a href="./">pbt user guide</a></h1>
-<div class="version">pbt v0.8.3</div>
+<div class="version">pbt v0.8.4</div>
 <ol>
 <li><a href="./">Getting started</a></li>
 <li><a href="01-generators">Generators</a></li>
@@ -375,15 +375,16 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] failure 1 of 2: property failed after 6 passed checks and 9 shrink steps (size 4)
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;0&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;0&#34;) accepted 0
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestPort&#39; -pbt.seed=0x1 -pbt.failures=2
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestPort$&#39; -pbt.seed=0x1 -pbt.failures=2
 </span></span><span style="display:flex;"><span>[pbt] failure 2 of 2: property failed after 6 passed checks and 108 shrink steps (size 8)
 </span></span><span style="display:flex;"><span>[pbt] s (StringOf(SampledFrom(10 values))) = &#34;7000&#34;
 </span></span><span style="display:flex;"><span>[pbt] error: parsePort(&#34;7000&#34;) rejected a valid port
-</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;TestPort&#39; -pbt.seed=0x1 -pbt.failures=2
+</span></span><span style="display:flex;"><span>[pbt] reproduce: go test -run &#39;^TestPort$&#39; -pbt.seed=0x1 -pbt.failures=2
 </span></span></code></pre><p>By default, two failures are different when they fail at different lines, or panic with different types or at different places. That is the same identity that keeps a shrink on one bug (chapter 3). A failure that the shrinker meets on the way, failing in a new way, becomes one of the <code>n</code> as well. Each failure gets the full <code>ShrinkTime</code> budget. The second minimum, 7000, is a local one. The true boundary is 6554, but the path to it needs a larger digit in a later place, and the shrinker does not try that. Saved failures replay together, and a run that replays a failing saved case does not search for more. <code>CheckExists</code> ignores the option.</p>
 <p>When several causes share one assertion, call <code>t.Signature</code> with a stable name for each cause. <code>MaxFailures</code> then collects the names separately, even though every failure reaches the same line. The <a href="03-shrinking#the-failure-stays-the-same">named port example in chapter 3</a> separates an invalid port that the parser accepts from a valid port that it rejects.</p>
 <h2 id="seeds-saved-cases-and-replay">Seeds, saved cases and replay</h2>
-<p>Every report ends with a <code>reproduce:</code> line that carries the seed of the run. Passing that seed with <code>-pbt.seed</code> repeats the same sequence of cases, including the failing one, on the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, <code>Make</code> generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses <code>Make</code> on a recursive type can produce a different value.</p>
+<p>When a search finds a failure, the <code>reproduce:</code> line gives a command that runs the test again with the same seed. The command also carries <code>-pbt.checks</code>, <code>-pbt.startsize</code>, <code>-pbt.maxsize</code> and <code>-pbt.searchsteps</code> when the command line set them to a value other than the default and the test used that value, because they decide which cases the search reaches. Options in the test code apply again by themselves. A coverage-guided search depends on the coverage of the whole process, so replay its saved case instead.</p>
+<p>Run the command with the same version of both the property code and pbt. Updating pbt can change the generated cases for a seed. In v0.3.2 the integer generation fix changes some seeded runs. In v0.4.0, <code>Make</code> generates different values for some recursive types, and the shrinker can reach other, smaller cases. A saved case replays its choices through the generators of the installed version. After an upgrade, a saved case of a property that uses <code>Make</code> on a recursive type can produce a different value.</p>
 <p>The failing case is also saved under <code>testdata/pbt/&lt;TestName&gt;/&lt;hash&gt;</code> as a text file with the size, the drawn values as comments, and the choices. Every later <code>Check</code> of the same test replays the saved cases before generating new ones and fails if one still fails, so the regression case follows the code into version control. Keep the file as a regression case after fixing the bug. Removing it drops that replay; do not delete it just to make a run pass. Three options adjust this behavior: <code>NoSave</code> keeps a run from writing, <code>NoReplay</code> skips the saved cases, and <code>ReplayFile</code> or <code>-pbt.replay=FILE</code> replays one saved file in any test, which is how you hand a case from one test to another or reproduce a failure from a CI log. <code>go test</code> runs each test binary in its package directory, so a relative replay path, such as the <code>testdata/pbt/...</code> path in a report, starts from that directory.</p>
 <p><code>HealthStale</code> warns by default when saved draw comments differ from the current replay's draws. A changed generator can turn the same choices into another input. Compare the warning's saved and current text, then test the original value explicitly if it still matters. A passing stale replay does not establish that the original regression is fixed.</p>
 <p>The comparison uses rendered text, not deep equality. Truncation can hide changes, and pbt skips draws with unstable representations such as pointers or custom formatters. Replay does not rewrite the saved comments.</p>
@@ -551,7 +552,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 <span>← <a href="03-shrinking">Shrinking</a></span>
 <span><a href="05-stateful">Stateful testing</a> →</span>
 </div>
-<footer>pbt user guide for pbt v0.8.3 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
+<footer>pbt user guide for pbt v0.8.4 · <a href="https://github.com/ymotongpoo/pbt/tree/main/docs/guide">source</a> · Apache License 2.0</footer>
 </main>
 </div>
 </body>
