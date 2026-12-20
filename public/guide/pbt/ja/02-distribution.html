@@ -149,6 +149,7 @@ footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
 </span></span></span></code></pre><pre style="background-color:#f7f7f7;-webkit-text-size-adjust:none;"><code><span style="display:flex;"><span>[pbt] insufficient coverage:
 </span></span><span style="display:flex;"><span>[pbt]   round hundred: 17.6% of 125 cases, required 30.0%
 </span></span></code></pre><p>区間が30%を除外した時点、つまり125ケースで実行は止まりました。観測された割合は <code>IntRange</code> についても教えてくれます。0は境界値なので、1000分の1よりずっと頻繫に出ているのです。統計はそれを知る手段で、一様な分布がプロパティに必要なときに分布を変える手段が <code>Frequency</code> や <code>SampledFrom</code> です。</p>
+<p>カバレッジの検査では、ある状態にどれくらいの頻度で到達したかを確かめます。すべてのプログラムでその状態に到達させるには、<a href="05-stateful#%E5%85%88%E9%A0%AD%E3%81%AE%E3%82%B3%E3%83%9E%E3%83%B3%E3%83%89%E3%81%A7%E7%8A%B6%E6%85%8B%E3%82%92%E4%BD%9C%E3%82%8B">先頭のコマンドを固定します</a>。<code>Cover</code> に100%を指定して <code>CheckCoverage</code> を有効にすると、途中で終わってその状態に届かなかったケースを検出できます。</p>
 <h2 id="ヘルスチェック">ヘルスチェック</h2>
 <p>統計は、利用者が立てた問いに答えます。ヘルスチェックは、利用者が思い付かないかもしれない問い、つまり実行がケースを無駄なく使っているかに答えます。<code>Check</code> はすべての実行を監視し、無駄になった入力、手間のかかる生成、元の入力を試さなくなった保存ケースを警告します。オプションの検査を有効にすると、選択の重複も検出します。</p>
 <table>

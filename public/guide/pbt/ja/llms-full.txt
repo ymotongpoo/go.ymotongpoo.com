@@ -505,6 +505,10 @@ var rareCoverProperty = func(t *pbt.T) {
 0は境界値なので、1000分の1よりずっと頻繫に出ているのです。
 統計はそれを知る手段で、一様な分布がプロパティに必要なときに分布を変える手段が `Frequency` や `SampledFrom` です。
 
+カバレッジの検査では、ある状態にどれくらいの頻度で到達したかを確かめます。
+すべてのプログラムでその状態に到達させるには、[先頭のコマンドを固定します](05-stateful.md#先頭のコマンドで状態を作る)。
+`Cover` に100%を指定して `CheckCoverage` を有効にすると、途中で終わってその状態に届かなかったケースを検出できます。
+
 ## ヘルスチェック
 
 統計は、利用者が立てた問いに答えます。
@@ -1453,7 +1457,7 @@ Tycheはプロパティごとに最新の実行、つまり `run_start` が最�
 操作を何回か重ねて初めて現れるバグは多くあります。
 追い出しの後に古い値を返すキャッシュ、クローズの後に数え間違えるキューなどです。
 ステートフルテストは、操作をコマンドとして記述し、システムが保持しているはずの内容をモデルとして持ち、モデルに対してコマンド列を生成し、実際のシステムに対して実行して、すべての結果を検査します。
-コマンド列が失敗すると、pbtはまだ失敗する最短の列へ縮小します。
+コマンド列が失敗すると、pbtは同じ失敗を再現しながら列を短くしようとします。
 
 ## テスト対象のシステム
 
@@ -1663,6 +1667,147 @@ JSONの報告では、同じ失敗を構造化データとして読めます。
 前のコマンドを削除するとモデルがずれ、同じ添字が別の結果を選びます。
 コマンドを1つずつ取り除く操作が進まなくなると、縮小器はコマンドを削除し、同じ手順の中でその添字を1つずらします。
 また、モデルに加えるコマンドと、後でそれを取り除くコマンドをまとめて削除します。
+
+## 先頭のコマンドで状態を作る
+
+キューで同時に開いておけるチケットは5枚までとします。
+満杯のキューでも、チケットを1枚クローズすれば新しいチケットを発行できるはずです。
+満杯になった後の振る舞いを調べるには、すべてのプログラムの先頭に `issue` を5回並べます。
+その後の操作は生成器で選びます。
+
+先頭のコマンドを固定すると、満杯になる前にチケットをクローズする操作列を試せなくなります。
+こうした操作列を試すために、通常のプロパティも残してください。
+そちらでキューが十分な頻度で満杯になるかを確かめるには、[`Cover` で最低限の割合を指定し、`CheckCoverage` を有効にします](02-distribution.md#カバレッジを検査する)。
+この使い分けは[TanStack OraclesのORC-015](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/oracle-checklist.md#orc-015-declared-reach)を参考にしています。
+
+次の `limitedQueue` は、満杯のときに `Issue` が0を返すようにしたキューです。
+
+```go
+const capacity = 5
+
+type limitedQueue struct{ ticketQueue }
+
+func (q limitedQueue) Issue() int {
+	if q.Open() >= capacity {
+		return 0
+	}
+	return q.ticketQueue.Issue()
+}
+```
+
+モデルには、キューが**一度でも**満杯になったかどうかを記録します。
+`filled` を変えるのは `init` と `Next` だけです。
+`filled` が真になるまで、`commands` は常に `issue` を返します。
+チケットをクローズしても `filled` は真のままです。
+開いているチケットが残っていれば、次にもう1枚クローズするか、新しく発行するかを `Frequency` で選べます。
+`close` は最も古いチケットの `Var` を `open[0]` から取り出して保持し、`Run` で実際のチケット番号を読み出します。
+
+```go
+func fullQueueProperty(newQueue func() ticketQueue, opts ...pbt.StatefulOption) pbt.Property {
+	return func(t *pbt.T) {
+		q := limitedQueue{newQueue()}
+		var open []pbt.Var
+		var filled bool
+		init := func() { open, filled = nil, false }
+
+		issue := pbt.Just(pbt.Command{
+			Name: "issue",
+			Run:  func(pbt.Env) any { return q.Issue() },
+			Next: func(v pbt.Var) {
+				if len(open) < capacity {
+					open = append(open, v)
+				}
+				filled = filled || len(open) == capacity
+			},
+			Post: func(_ pbt.Env, got any) error {
+				refused := got == 0
+				if refused != (len(open) == capacity) {
+					return fmt.Errorf("issue returned %v with %d open tickets", got, len(open))
+				}
+				return nil
+			},
+		})
+		commands := func() pbt.CommandGen {
+			if !filled || len(open) == 0 {
+				return issue
+			}
+			v := open[0]
+			closeOldest := pbt.Just(pbt.Command{
+				Name: "close", Args: []any{v},
+				Pre:  func() bool { return len(open) > 0 && open[0] == v },
+				Run:  func(env pbt.Env) any { return q.Close(pbt.Resolve[int](env, v)) },
+				Next: func(pbt.Var) { open = open[1:] },
+				Post: func(_ pbt.Env, got any) error {
+					if got != nil {
+						return fmt.Errorf("close failed: %v", got)
+					}
+					if n := q.Open(); n != len(open)-1 {
+						return fmt.Errorf("%d open tickets, want %d", n, len(open)-1)
+					}
+					return nil
+				},
+			})
+			return pbt.Frequency(pbt.W(3, issue), pbt.W(2, closeOldest))
+		}
+
+		prog := pbt.Commands(init, commands, opts...).Draw(t, "cmds")
+		t.Cover(filled, 100, "full")
+		prog.RunSequential(t)
+	}
+}
+
+func TestFullQueue(t *testing.T) {
+	prop := fullQueueProperty(func() ticketQueue { return NewQueue() }, pbt.Length(capacity, 30))
+	pbt.Check(t, prop, pbt.CheckCoverage())
+}
+```
+
+`Draw` の直後の `filled` は、生成中にモデルのキューが満杯になったかどうかを表します。
+その結果を毎回 `Cover` で記録します。
+`CheckCoverage()` を有効にすると、通過したケースのうち1件でも満杯にならなければ、テストは失敗します。
+実際のキューの振る舞いはプログラムの実行中に事後条件で確かめます。
+
+**列の最小長には、先頭に固定するコマンドの数以上の値を指定します。**
+サイズが小さいと、5回目の `issue` の前に列が終わることがあります。
+`TestFullQueueWithoutLength` で `Length` を省き、`Seed(1)` で実行すると次の報告が得られます。
+
+```text
+[pbt] insufficient coverage:
+[pbt]   full: 76.0% of 100 cases, required 100.0%
+```
+
+`Length(capacity, 30)` を指定すると、100件すべてでキューが満杯になります。
+ただし、満杯になったところで列が終わることもあります。
+満杯になった後に必ずもう1回は操作を試すなら、`Length(capacity+1, 30)` を指定します。
+
+`TestFullQueueReport` は `leakyQueue` に対してこのプロパティを `Seed(1)` で実行します。
+報告から履歴を省き、プログラムとエラーを抜き出します。
+
+```text
+[pbt] property failed after 4 passed checks and 88 shrink steps (size 5)
+[pbt] cmds (Commands) = Program{
+[pbt]     var1 = issue()
+[pbt]     var2 = issue()
+[pbt]     var3 = issue()
+[pbt]     var4 = issue()
+[pbt]     var5 = issue()
+[pbt]     var6 = close(var1)
+[pbt]   }
+[pbt] error: step 6: postcondition of close(var1) failed: 5 open tickets, want 4
+```
+
+この削除漏れは `issue` と `close` を1回ずつ実行するだけで再現できます。
+縮小器は同じ生成器と長さの制約を使って候補の列を作り直します。
+そのため、失敗の再現に必要な `issue` が1回でも、縮小後の列の先頭には必ず5回の `issue` が残ります。
+
+[`ParallelCommands`](06-parallel.md) では、`Length` が制限するのは逐次実行する前段の長さです。
+`Length(5, 30)` では、枝の実行が始まる前に `close` が入ることがあります。
+キューが満杯の状態から各枝を始めるには、`Length(5, 5)` を指定します。
+
+この例は逐次実行を前提にしています。
+並行テストでは、並行に呼び出せるキューを使い、`Run` が記録した結果を検査してください。
+pbtが各枝の事後条件を検査するのは、すべての枝の実行が終わった後です。
+そのため、`Post` で `q.Open()` を呼ぶと、最後に残ったチケットの数が返ります。
 
 ## 失敗を招いた手を探す
 
@@ -2967,6 +3112,10 @@ Goの型には[Makeかpbtgen](09-types.md)を使い、型で表せない制約�
 個々の呼び出しを独立に試すだけでは、期限の切れたリースや、未処理の仕事を残して閉じたキューのような状態にはまず届きません。
 モデルを変えるのは `init` と `Next` だけにし、生成器と検査はモデルを読むだけにします。
 外部の状態、時計、資源は、縮小や診断のための再実行も含めて、実行のたびにリセットしてください。
+
+毎回特定の状態から操作を試すプロパティでは、[先頭のコマンドを固定します](05-stateful.md#先頭のコマンドで状態を作る)。
+固定したコマンドがすべて入るように `Length` で最小長を指定し、その後の操作を生成します。
+その状態に至るまでの操作も探索できるように、通常のプロパティも残してください。
 
 分布は[Classify、Cover、CheckCoverage](02-distribution.md)で測ります。
 失敗したときの影響が大きい操作と、境界値のケースにはラベルを付けます。
