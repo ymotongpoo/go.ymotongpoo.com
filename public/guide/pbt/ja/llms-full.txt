@@ -2720,6 +2720,7 @@ go test -cover -coverpkg=./... -pbt.coverage # 実行中のブロック単位の
 | --- | --- |
 | パニックしない | [NoPanic](04-properties.md#パニック)で型から関数の引数を生成するか、`Check` の中で関数を呼ぶ。パニックはケースを失敗にする |
 | 往復 | `ForAll` か `Draw` で値を生成し、符号化して復号し、`Fatalf` で比べる。ドキュメントにある正規化は考慮する。[生成器](01-generators.md)と[形式](10-formats.md)を参照 |
+| [許される結果の集合](#許される結果の集合と照らし合わせる) | 入力に対して契約が許す結果をすべてモデルから返す。各結果を許す条項を示し、`slices.ContainsFunc` で観測した結果が集合に含まれるかを確かめる。[RunParallel](06-parallel.md#検査の意味)も、すべての事後条件を満たす枝の交互配置が1つでもあれば実行を受け入れる |
 | 参照モデル | 期待する状態の小さなモデルを持ち、[Commandsと事後条件](05-stateful.md)で操作を比べる。ケースごとにシステムをリセットする |
 | 各ステップの後の不変条件 | 保存則、順序、所有関係を各コマンドの `Post` で確かめる。`Post` が見るのは `Next` の前のモデル |
 | メタモルフィックな検査 | 1つの入力を取り出して変換し、関係する結果を1つのプロパティの中で比べる。例えば、順序に依存しないとドキュメントにある操作は、並べ替えても結果が変わらない |
@@ -2728,6 +2729,228 @@ go test -cover -coverpkg=./... -pbt.coverage # 実行中のブロック単位の
 止まるおそれがあるなら、`go test -timeout` を設定してください。
 [Deadlineのコンビネーター](04-properties.md#プロパティを組み合わせる)は、呼び出しが戻った後でしか経過時間を確かめません。
 2つの実装の違いは調べるべき証拠であって、どちらかの実装が誤っていることの証明ではありません。
+
+### 許される結果の集合と照らし合わせる
+
+契約で複数の結果を許しているときは、今の実装が返す結果だけを正解にしないでください。
+例えば、`notify(a, b)` は異なる2人に1回ずつ通知し、順序はどちらでもよいという契約だとします。
+戻り値は通知した順に受信者のIDを並べたものです。
+
+「順序はどちらでもよい」ので、`[a, b]` と `[b, a]` のどちらも正解です。
+[TanStack Oraclesの例](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/model-styles.md#6-an-allowed-set-of-outcomes)を参考に、この契約を逐次テストで確かめます。
+通知の漏れや重複を検出するために、通知の記録全体を各候補と比べます。
+
+```go
+func notificationProperty(notify func(int, int) []int) pbt.Property {
+	id := pbt.IntRange(1, 100)
+	pair := pbt.SliceOfNDistinct(id, 2, 2, func(n int) int { return n })
+	return func(t *pbt.T) {
+		ids := pair.Draw(t, "recipients")
+		a, b := ids[0], ids[1]
+		allowed := [][]int{{a, b}, {b, a}}
+		got := notify(a, b)
+		if !slices.ContainsFunc(allowed, func(order []int) bool {
+			return slices.Equal(got, order)
+		}) {
+			t.Fatalf("notified %v, want one of %v", got, allowed)
+		}
+	}
+}
+```
+
+## 境界で成り立つ法則を検討する
+
+まず、ストレージサービスを呼び出す箇所など、処理がシステムの境界を越えるところを選びます。
+境界の両側で、どの結果が一致する必要がありますか。
+呼び出しが失敗したとき、呼び出し元からどのような影響を観測できますか。
+
+[TanStack Oracles](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/guide.md#reusable-boundary-laws)を参考にした次の問いから、契約に根拠のあるプロパティを探してください。
+当てはまらない法則には理由を書き添えます。
+例えば、キューが最も古い要素を返すと約束していても、読み取り回数には上限を設けていないことがあります。
+
+| 法則 | 契約についての問い | Goでの確かめ方 |
+| --- | --- | --- |
+| 表現の対称性 | 同じ意味の入力は、表記が違っても同じ結果か、仕様に定めた同じエラーを返すか | `Map` で1つの値から2つの表記を作り、結果を比べる。[数値の前後に空白を入れる例](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch04/book_test.go#L14-L53)を参照 |
+| 改名に対する不変性 | 契約上、キーには識別子以外の意味があるか | 自由に改名できるなら、`SampledFrom` で未使用のキーを選ぶ。入力中の同じキーをすべて置き換え、名前の変更分を考慮して結果を比べる |
+| 送信側と受信側の一致 | 送信側が渡した値の意味を受信側で復元できるか | `Make` か `pbtgen` で送信側の型の値を生成し、実際のエンコーダーと受信側のデコーダーに通す。[仕様にある正規化](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch06/ch06_test.go#L157-L180)を考慮する |
+| [構築途中の後始末](#ファイルを開く途中で失敗したときの後始末) | 準備に失敗したらどのエラーを返すか。誰が各資源を解放するか | `IntRange` で何番目の操作を失敗させるか選び、解放も失敗させる。元のエラーを確かめ、資源ごとに解放回数を数える |
+| 待機中の状態変化 | 呼び出し元が待機中の処理をキャンセルしたら、何を返すか | チャネルで処理を止め、キャンセルや期限切れなどの事象を生成する。その事象を起こしてから処理を再開し、結果を確かめる。タイムアウトには `testing/synctest` を使う。`ParallelCommands` だけでは[枝をまたぐ実行順序](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch16/ch16_test.go#L533-L577)を見落とすことがある |
+| [実物とフェイクの一致](#フェイクと実際のファイルシステムを比べる) | テストで使う操作について、フェイクの振る舞いは実際の依存先と一致するか | `Commands` で操作列を1つ生成する。両方を同じ初期状態から始めてその列を実行し、呼び出し元から見える結果を比べる |
+| 最小限の入力による分類 | 分岐ごとに必要な情報だけを与えても正しく分類できるか | 分岐ごとに生成器を作って `OneOf` で選び、余分な手がかりを省く。[毎回すべての分岐について `Cover` を呼び、`CheckCoverage` を有効にする](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch18/ch18_test.go#L150-L164) |
+| [結果と処理量](#値の確認に加えて取得回数を数える) | 結果を返すまでの処理量に契約上の上限があるか | 値を確かめ、フェイクで操作の回数を数える。`Deadline` が測るのは経過時間 |
+
+例えば、IDか名前で検索できるとします。
+名前に数字だけの文字列も使えるなら、`{"name":"0"}` と `{"id":"0"}` を試してください。
+種別を示す `kind` フィールドまで付けると、数字だけの文字列をすべてIDとみなすバグを見逃すことがあります。
+
+以下の3つのプロパティは、テスト対象のコードを引数で受け取ります。
+`docs/guide/snippets/laws_test.go` では、それぞれのプロパティを、意図的にバグを入れた実装に対しても実行します。
+レポートは `Seed(1)` で実行した結果の抜粋です。
+
+### ファイルを開く途中で失敗したときの後始末
+
+`openFiles` は4つのファイルを順に開きます。
+途中で失敗したら、それまでに開いたファイルをそれぞれ1回ずつ閉じる必要があります。
+閉じる処理でエラーが起きても、呼び出し元にはファイルを開けなかったときのエラーを返す約束です。
+両方を一度に確かめるため、フェイクはファイルを閉じるたびにエラーを返します。
+
+```go
+type release func() error
+type opener func(int) (release, error)
+
+func cleanupProperty(openAll func(opener) ([]release, error)) pbt.Property {
+	return func(t *pbt.T) {
+		fail := pbt.IntRange(0, 3).Draw(t, "fail at")
+		first := errors.New("open failed")
+		var opened, closed, want [4]int
+		for i := range want {
+			t.Cover(fail == i, 1, fmt.Sprintf("open %d fails", i))
+		}
+		for i := range fail {
+			want[i] = 1
+		}
+		open := func(i int) (release, error) {
+			if i == fail {
+				return nil, first
+			}
+			opened[i]++
+			return func() error {
+				closed[i]++
+				return errors.New("close failed")
+			}, nil
+		}
+		_, err := openAll(open)
+		if !errors.Is(err, first) {
+			t.Fatalf("got %v, want %v", err, first)
+		}
+		if opened != want || closed != want {
+			t.Fatalf("opened %v, closed %v, want %v", opened, closed, want)
+		}
+	}
+}
+
+func TestPartialCleanup(t *testing.T) {
+	pbt.Check(t, cleanupProperty(openFiles), pbt.CheckCoverage())
+}
+```
+
+`TestPartialCleanupReport` では、ファイルを閉じる処理が一度でも失敗すると、後始末のループを抜けます。
+3つ目のファイルを開けなかったときに、2つ目が開いたまま残ります。
+
+```text
+[pbt] fail at (IntRange(0, 3)) = 2
+[pbt] error: opened [1 1 0 0], closed [1 0 0 0], want [1 1 0 0]
+```
+
+### フェイクと実際のファイルシステムを比べる
+
+このテストで使うのは、`a` と `b` というファイルに対する2つの操作だけです。
+書き込みは内容を置き換えます。
+読み取りは空のファイルと存在しないファイルを区別します。
+`fileHarness` のコマンドは、その時点で設定してある保存先を使い、読み取るたびに結果を `h.reads` に記録します。
+
+操作列を生成するのは1回だけです。
+2回目の実行の前に保存先を切り替え、読み取り結果の記録を空にします。
+縮小中も含めて、ケースごとに新しいディレクトリとフェイクを用意します。
+
+```go
+func fileProperty(write func(fstest.MapFS, string, string)) pbt.Property {
+	return func(t *pbt.T) {
+		h := &fileHarness{}
+		prog := pbt.Commands(nil, h.commands, pbt.Length(1, 12)).Draw(t, "ops")
+
+		dir, err := os.MkdirTemp("", "files")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.RemoveAll(dir)
+		h.store = os.DirFS(dir)
+		h.write = func(name, value string) error {
+			return os.WriteFile(filepath.Join(dir, name), []byte(value), 0600)
+		}
+		prog.RunSequential(t)
+		disk := h.reads
+
+		mem := fstest.MapFS{}
+		h.store, h.reads = mem, nil
+		h.write = func(name, value string) error {
+			write(mem, name, value)
+			return nil
+		}
+		prog.RunSequential(t)
+		t.Cover(len(disk) > 0, 20, "read a file")
+		if !slices.Equal(disk, h.reads) {
+			t.Fatalf("disk %v, fake %v", disk, h.reads)
+		}
+	}
+}
+
+func TestFileAgreement(t *testing.T) {
+	pbt.Check(t, fileProperty(func(mem fstest.MapFS, name, value string) {
+		mem[name] = &fstest.MapFile{Data: []byte(value)}
+	}), pbt.CheckCoverage())
+}
+```
+
+`TestFileAgreementReport` のフェイクは既存のファイルに追記します。
+空文字列を書き込むと、フェイクにだけ元の内容が残ります。
+
+```text
+[pbt] ops (Commands) = Program{
+[pbt]     var1 = write("b", "x")
+[pbt]     var2 = write("b", "")
+[pbt]     var3 = read("b")
+[pbt]   }
+[pbt] error: disk [""], fake ["x"]
+```
+
+### 値の確認に加えて取得回数を数える
+
+`lookupBatch` は、重複も含めて入力のキーごとに1つずつ、入力順に値を返す必要があります。
+さらに、一括処理の中で同じキーの値を取得する回数は1回までと約束しています。
+キーが重複しやすいように、狭い範囲から値を取り出します。
+
+```go
+func batchProperty(lookup func([]int, func(int) int) []int) pbt.Property {
+	return func(t *pbt.T) {
+		keys := pbt.SliceOfN(pbt.IntRange(0, 3), 0, 12).Draw(t, "keys")
+		values := [4]int{17, 5, 0, -4}
+		var calls [4]int
+		fetch := func(k int) int {
+			calls[k]++
+			return values[k]
+		}
+		var want []int
+		seen := map[int]bool{}
+		for _, k := range keys {
+			want = append(want, values[k])
+			seen[k] = true
+		}
+		t.Cover(len(seen) < len(keys), 10, "repeated key")
+		got := lookup(keys, fetch)
+		if !slices.Equal(got, want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+		for k, n := range calls {
+			if n > 1 {
+				t.Fatalf("fetch(%d) ran %d times, want at most 1 for result %v", k, n, got)
+			}
+		}
+	}
+}
+
+func TestBatchLookup(t *testing.T) {
+	pbt.Check(t, batchProperty(lookupBatch), pbt.CheckCoverage())
+}
+```
+
+`TestBatchLookupReport` の実装は、同じキーが現れるたびに値を取得し直します。
+返した値の検査は通過します。
+
+```text
+[pbt] keys (SliceOfN(IntRange(0, 3), 0, 12)) = []int{0, 0}
+[pbt] error: fetch(0) ran 2 times, want at most 1 for result [17 17]
+```
 
 ## 契約を突く入力を組む
 
@@ -2759,6 +2982,9 @@ Goの型には[Makeかpbtgen](09-types.md)を使い、型で表せない制約�
 チケットを取り除き忘れるキューは、本物のキューを包み、チケットを閉じる処理だけを変えた変異体です。
 オラクルごとに少なくとも1つの変異体を試してください。
 オラクルがバグを検出できると確かめるまでは、プロパティが通過しても根拠としては弱いままです。
+
+[通知のプロパティ](#許される結果の集合と照らし合わせる)は、通知の順序を逆にしただけなら通過しなければなりません。
+`a` に2回通知して `b` には通知しない変異体で失敗することを確かめてください。
 
 検査をテストスイートに残すには、`pbt.TB` を実装するレコーダーを使います。
 レコーダーを通じて変異体を試し、想定した失敗が記録されたことを検査します。

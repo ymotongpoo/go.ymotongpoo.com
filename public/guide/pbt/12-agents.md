@@ -18,12 +18,210 @@ An oracle decides whether the observed result is correct. Start with an inexpens
 | --- | --- |
 | No panic | Use [NoPanic](04-properties.md#panics) to generate function arguments from types, or call the function inside `Check`; a panic fails the case. |
 | Round trip | Generate a value with `ForAll` or `Draw`, encode it, decode it, and compare with `Fatalf`. Account for documented normalization. See [generators](01-generators.md) and [formats](10-formats.md). |
+| [Allowed set](#check-an-allowed-set) | Have the model return all outcomes that the contract permits for the input. Cite the clause that permits each one. Use `slices.ContainsFunc` to accept any match. [RunParallel](06-parallel.md#what-the-check-means) accepts a run if some interleaving of the branches satisfies all postconditions. |
 | Reference model | Keep a small model of expected state and compare operations through [Commands and postconditions](05-stateful.md). Reset the system for each case. |
 | Invariants after every step | Check conservation, ordering or ownership in each command's `Post`. Remember that `Post` sees the model before `Next`. |
 | Metamorphic check | Draw one input, transform it, and compare the related results in one property. For example, a documented order-independent operation should survive a permutation. |
 | Differential check | Send the same drawn input to two independent implementations and compare results with `Fatalf`. First establish that their contracts agree on that input domain. |
 
 For a possible hang, set `go test -timeout`. The [Deadline combinator](04-properties.md#combining-properties) checks elapsed time only after the call returns. A difference between two implementations is evidence to investigate, not proof that either particular implementation is wrong.
+
+### Check an allowed set
+
+When the contract allows several outcomes, never require just the one that the current implementation produces. Suppose `notify(a, b)` must notify two distinct recipients exactly once each, in either order. It returns the recipient IDs in delivery order.
+
+The clause “in either order” permits both `[a, b]` and `[b, a]`. This sequential test follows the [TanStack Oracles example](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/model-styles.md#6-an-allowed-set-of-outcomes). It compares the whole delivery log with each candidate to catch missing or extra notifications.
+
+```go
+func notificationProperty(notify func(int, int) []int) pbt.Property {
+	id := pbt.IntRange(1, 100)
+	pair := pbt.SliceOfNDistinct(id, 2, 2, func(n int) int { return n })
+	return func(t *pbt.T) {
+		ids := pair.Draw(t, "recipients")
+		a, b := ids[0], ids[1]
+		allowed := [][]int{{a, b}, {b, a}}
+		got := notify(a, b)
+		if !slices.ContainsFunc(allowed, func(order []int) bool {
+			return slices.Equal(got, order)
+		}) {
+			t.Fatalf("notified %v, want one of %v", got, allowed)
+		}
+	}
+}
+```
+
+## Consider laws at boundaries
+
+Start with a boundary that the code crosses, such as a call to a storage service. Which results must agree across that boundary? Which effects can the caller observe if the call fails?
+
+The questions below draw on [TanStack Oracles](https://github.com/TanStack/oracles/blob/442421d/packages/oracles/docs/guide.md#reusable-boundary-laws). Use them to find properties that the contract supports. If a law does not apply, record why. For example, a queue may promise to return the oldest item without limiting the number of reads.
+
+| Law | Question about the contract | How to test it in Go |
+| --- | --- | --- |
+| Representation symmetry | Do equivalent spellings give the same result or the same documented error? | Use `Map` to build both forms from one value. Compare the results. See [numbers with and without spaces](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch04/book_test.go#L14-L53). |
+| Name invariance | Does the contract give a key any meaning beyond its identity? | If the caller can rename it, use `SampledFrom` to pick an unused key. Replace every occurrence and compare the results after accounting for the rename. |
+| Local and remote agreement | Does the receiver recover the meaning of the value that the sender supplied? | Generate the sender's type with `Make` or `pbtgen`. Use the actual encoder and the receiver's decoder. Allow for [documented normalization](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch06/ch06_test.go#L157-L180). |
+| [Partial-construction cleanup](#clean-up-after-a-failed-open) | Which error must the caller see if setup fails? Who releases each resource? | Draw the failing step with `IntRange`. Make releases fail too. Check the original error and count releases per resource. |
+| Transitions at a blocking point | What must a call return if the caller cancels it while it waits? | Hold the call with a channel. Draw an event such as cancellation or expiry. Apply it, release the call and check the result. Use `testing/synctest` for timeouts. `ParallelCommands` alone can miss [the order between branches](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch16/ch16_test.go#L533-L577). |
+| [Real-provider conformance](#compare-a-fake-with-a-real-file-system) | Does the fake agree with the dependency on the operations that the test uses? | Draw one program with `Commands`. Run it on each system from the same initial state. Compare what the caller sees. |
+| Minimal ambiguity | Can the classifier distinguish the smallest valid inputs for each branch? | Use `OneOf` with one generator per branch. Omit redundant hints. [Call `Cover` for every branch on every case and enable `CheckCoverage`](https://github.com/ymotongpoo/pbt/blob/v0.8.5/examples/discovery/ch18/ch18_test.go#L150-L164). |
+| [Value and work](#count-fetches-as-well-as-checking-values) | Does the contract limit the work needed to return the result? | Check the value and count operations in a fake. `Deadline` measures elapsed time. |
+
+For example, a lookup may accept either an ID or a name. If `"0"` is a valid name, try `{"name":"0"}` and `{"id":"0"}`. A separate `kind` field could hide a bug that treats every numeric string as an ID.
+
+The three properties below take the code under test as an argument. The complete tests in `docs/guide/snippets/laws_test.go` also run each property against a planted bug. The report excerpts use `Seed(1)`.
+
+### Clean up after a failed open
+
+`openFiles` opens four files in order. If an open fails, it must close each of the earlier files exactly once. The caller must receive the open error even if a close fails. The fake makes every close fail so that the test exercises both obligations together.
+
+```go
+type release func() error
+type opener func(int) (release, error)
+
+func cleanupProperty(openAll func(opener) ([]release, error)) pbt.Property {
+	return func(t *pbt.T) {
+		fail := pbt.IntRange(0, 3).Draw(t, "fail at")
+		first := errors.New("open failed")
+		var opened, closed, want [4]int
+		for i := range want {
+			t.Cover(fail == i, 1, fmt.Sprintf("open %d fails", i))
+		}
+		for i := range fail {
+			want[i] = 1
+		}
+		open := func(i int) (release, error) {
+			if i == fail {
+				return nil, first
+			}
+			opened[i]++
+			return func() error {
+				closed[i]++
+				return errors.New("close failed")
+			}, nil
+		}
+		_, err := openAll(open)
+		if !errors.Is(err, first) {
+			t.Fatalf("got %v, want %v", err, first)
+		}
+		if opened != want || closed != want {
+			t.Fatalf("opened %v, closed %v, want %v", opened, closed, want)
+		}
+	}
+}
+
+func TestPartialCleanup(t *testing.T) {
+	pbt.Check(t, cleanupProperty(openFiles), pbt.CheckCoverage())
+}
+```
+
+In `TestPartialCleanupReport`, the cleanup loop stops at the first close error. When the third open fails, the loop leaves the second file open.
+
+```text
+[pbt] fail at (IntRange(0, 3)) = 2
+[pbt] error: opened [1 1 0 0], closed [1 0 0 0], want [1 1 0 0]
+```
+
+### Compare a fake with a real file system
+
+The test needs only two operations on files named `a` and `b`. A write replaces the contents. A read distinguishes an empty file from a missing file. The commands in `fileHarness` use its current store and record each read in `h.reads`.
+
+Draw the program once. Switch stores and reset the observations before the second run. Each case starts with a fresh directory and a fresh fake, including during shrinking.
+
+```go
+func fileProperty(write func(fstest.MapFS, string, string)) pbt.Property {
+	return func(t *pbt.T) {
+		h := &fileHarness{}
+		prog := pbt.Commands(nil, h.commands, pbt.Length(1, 12)).Draw(t, "ops")
+
+		dir, err := os.MkdirTemp("", "files")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.RemoveAll(dir)
+		h.store = os.DirFS(dir)
+		h.write = func(name, value string) error {
+			return os.WriteFile(filepath.Join(dir, name), []byte(value), 0600)
+		}
+		prog.RunSequential(t)
+		disk := h.reads
+
+		mem := fstest.MapFS{}
+		h.store, h.reads = mem, nil
+		h.write = func(name, value string) error {
+			write(mem, name, value)
+			return nil
+		}
+		prog.RunSequential(t)
+		t.Cover(len(disk) > 0, 20, "read a file")
+		if !slices.Equal(disk, h.reads) {
+			t.Fatalf("disk %v, fake %v", disk, h.reads)
+		}
+	}
+}
+
+func TestFileAgreement(t *testing.T) {
+	pbt.Check(t, fileProperty(func(mem fstest.MapFS, name, value string) {
+		mem[name] = &fstest.MapFile{Data: []byte(value)}
+	}), pbt.CheckCoverage())
+}
+```
+
+In `TestFileAgreementReport`, the fake appends to an existing file. Writing an empty string leaves the old contents in the fake.
+
+```text
+[pbt] ops (Commands) = Program{
+[pbt]     var1 = write("b", "x")
+[pbt]     var2 = write("b", "")
+[pbt]     var3 = read("b")
+[pbt]   }
+[pbt] error: disk [""], fake ["x"]
+```
+
+### Count fetches as well as checking values
+
+`lookupBatch` must return one value per key in input order, including repeats. It also promises at most one fetch per distinct key in a batch. Draw keys from a small range to get repeats.
+
+```go
+func batchProperty(lookup func([]int, func(int) int) []int) pbt.Property {
+	return func(t *pbt.T) {
+		keys := pbt.SliceOfN(pbt.IntRange(0, 3), 0, 12).Draw(t, "keys")
+		values := [4]int{17, 5, 0, -4}
+		var calls [4]int
+		fetch := func(k int) int {
+			calls[k]++
+			return values[k]
+		}
+		var want []int
+		seen := map[int]bool{}
+		for _, k := range keys {
+			want = append(want, values[k])
+			seen[k] = true
+		}
+		t.Cover(len(seen) < len(keys), 10, "repeated key")
+		got := lookup(keys, fetch)
+		if !slices.Equal(got, want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+		for k, n := range calls {
+			if n > 1 {
+				t.Fatalf("fetch(%d) ran %d times, want at most 1 for result %v", k, n, got)
+			}
+		}
+	}
+}
+
+func TestBatchLookup(t *testing.T) {
+	pbt.Check(t, batchProperty(lookupBatch), pbt.CheckCoverage())
+}
+```
+
+In `TestBatchLookupReport`, the implementation fetches the value again each time a key repeats. The value check passes.
+
+```text
+[pbt] keys (SliceOfN(IntRange(0, 3), 0, 12)) = []int{0, 0}
+[pbt] error: fetch(0) ran 2 times, want at most 1 for result [17 17]
+```
 
 ## Build inputs that exercise the contract
 
@@ -38,6 +236,8 @@ Measure the distribution with [Classify, Cover and CheckCoverage](02-distributio
 ## Check that the property can fail
 
 Before trusting a pass, plant a bug and confirm that the property fails for the expected reason. Pass the implementation as a parameter, as [`queueProperty(newQueue)`](05-stateful.md#reading-a-failure) does. Keep the bug in test code. The leaky queue is a mutant that wraps the real queue and changes only how it closes a ticket. Try at least one mutant per oracle. A passing property is weak evidence until you show that its oracle can catch a bug.
+
+For the [notification property](#check-an-allowed-set), a mutant that reverses the delivery order must pass. A mutant that notifies `a` twice and skips `b` must fail.
 
 Keep the check in the suite with a recorder that implements `pbt.TB`. Run the mutant through it and assert that it captured the expected failure. `NoSave` keeps the planted failure out of `testdata/pbt`.
 
